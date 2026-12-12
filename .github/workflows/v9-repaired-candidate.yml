@@ -84,6 +84,7 @@ jobs:
           install -D repair-patches/MaternityScreen.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/feature/maternity/MaternityScreen.kt"
           install -D repair-patches/VaccinesScreen.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/feature/vaccines/VaccinesScreen.kt"
           install -D repair-patches/NutritionScreen.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/feature/nutrition/NutritionScreen.kt"
+          install -D repair-patches/EmployeeScreen.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/feature/employees/EmployeeScreen.kt"
           install -D repair-patches/DateUtils.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/core/common/DateUtils.kt"
           install -D repair-patches/DictionaryScreen.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/feature/dictionary/DictionaryScreen.kt"
           install -D repair-patches/MedicalDictionaryRepository.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/data/repository/MedicalDictionaryRepository.kt"
