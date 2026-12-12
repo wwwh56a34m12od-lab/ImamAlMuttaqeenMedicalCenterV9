@@ -109,6 +109,9 @@ fun PatientDetailScreen(
                     MedicalCard("التطعيمات", "سجل التطعيمات والنمو", Icons.Default.Assignment) {
                         onNavigate("vaccines/$patientId")
                     }
+                    MedicalCard("التغذية والإرشاد", "التقييم التغذوي والخطط وجلسات الإرشاد", Icons.Default.Assignment) {
+                        onNavigate("nutrition/$patientId")
+                    }
                 }
                 Spacer(Modifier.height(24.dp))
             }
