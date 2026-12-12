@@ -48,7 +48,7 @@ fun AppNavHost(navController: NavHostController) {
                 viewModel = dashboardViewModel,
                 onNavigate = { route ->
                     when (route) {
-                        "visits" -> navController.navigate("patients")
+                        "visits", "visits/0" -> navController.navigate("patients")
                         else -> navController.navigate(route)
                     }
                 },
