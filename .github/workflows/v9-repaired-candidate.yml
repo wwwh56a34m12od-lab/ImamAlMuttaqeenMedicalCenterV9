@@ -63,6 +63,8 @@ jobs:
           install -D repair-patches/MaternityDao.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/data/local/dao/MaternityDao.kt"
           install -D repair-patches/ReportDao.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/data/local/dao/ReportDao.kt"
           install -D repair-patches/UserEntities.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/data/local/entity/UserEntities.kt"
+          install -D repair-patches/VisitRepository.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/data/repository/VisitRepository.kt"
+          install -D repair-patches/DiagnosisScreen.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/feature/diagnosis/DiagnosisScreen.kt"
           install -D repair-patches/app-build.gradle.kts "$CANDIDATE_DIR/app/build.gradle.kts"
           cat > "$CANDIDATE_DIR/REPAIRED_CANDIDATE.md" <<'EOF'
           # V9 REPAIRED CANDIDATE — NOT A VERIFIED RELEASE
