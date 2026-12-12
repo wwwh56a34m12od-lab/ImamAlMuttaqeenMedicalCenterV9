@@ -55,6 +55,8 @@ jobs:
           CANDIDATE_DIR="$GITHUB_WORKSPACE/V9_REPAIRED_CANDIDATE_2026-12-12"
           cp -a "$SOURCE_DIR" "$CANDIDATE_DIR"
           install -D repair-patches/MainActivity.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/MainActivity.kt"
+          install -D repair-patches/LoginScreen.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/feature/authentication/LoginScreen.kt"
+          install -D repair-patches/LoginViewModel.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/feature/authentication/LoginViewModel.kt"
           install -D repair-patches/ImamMedicalApp.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/ImamMedicalApp.kt"
           install -D repair-patches/NavHost.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/core/navigation/NavHost.kt"
           install -D repair-patches/DashboardScreen.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/feature/dashboard/DashboardScreen.kt"
