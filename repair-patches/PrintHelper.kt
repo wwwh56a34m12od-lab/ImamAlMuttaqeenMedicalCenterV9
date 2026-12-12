@@ -14,7 +14,7 @@ import android.print.PrintManager
 import com.imam.muttaqeen.v9.R
 import java.io.FileOutputStream
 
-/** A4 Android Print Framework output with the center's bundled logo drawn on the page. */
+/** A4 Android Print Framework output with paginated content and the center's bundled logo. */
 object PrintHelper {
     const val A4_WIDTH_PT = 595
     const val A4_HEIGHT_PT = 842
@@ -27,32 +27,81 @@ object PrintHelper {
             .setMinMargins(PrintAttributes.Margins(20, 20, 20, 20))
             .build()
         manager.print(jobName, object : PrintDocumentAdapter() {
-            override fun onLayout(oldAttributes: PrintAttributes?, newAttributes: PrintAttributes?, cancellationSignal: CancellationSignal?, callback: LayoutResultCallback, extras: Bundle?) {
-                if (cancellationSignal?.isCanceled == true) { callback.onLayoutCancelled(); return }
+            private val logoTopInset = if (context.getDrawable(R.drawable.ic_center_logo) != null) 76 else 0
+
+            override fun onLayout(
+                oldAttributes: PrintAttributes?,
+                newAttributes: PrintAttributes?,
+                cancellationSignal: CancellationSignal?,
+                callback: LayoutResultCallback,
+                extras: Bundle?,
+            ) {
+                if (cancellationSignal?.isCanceled == true) {
+                    callback.onLayoutCancelled()
+                    return
+                }
+                val pages = HtmlRasterizer.pageCount(html, A4_WIDTH_PT, A4_HEIGHT_PT, logoTopInset)
                 callback.onLayoutFinished(
-                    PrintDocumentInfo.Builder(jobName).setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
-                        .setPageCount(PrintDocumentInfo.PAGE_COUNT_UNKNOWN).build(), true
+                    PrintDocumentInfo.Builder(jobName)
+                        .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
+                        .setPageCount(pages)
+                        .build(),
+                    oldAttributes != newAttributes,
                 )
             }
-            override fun onWrite(pages: Array<out PageRange>?, destination: ParcelFileDescriptor?, cancellationSignal: CancellationSignal?, callback: WriteResultCallback) {
+
+            override fun onWrite(
+                pages: Array<out PageRange>?,
+                destination: ParcelFileDescriptor?,
+                cancellationSignal: CancellationSignal?,
+                callback: WriteResultCallback,
+            ) {
                 var document: PdfDocument? = null
                 var bitmap: android.graphics.Bitmap? = null
                 try {
-                    if (cancellationSignal?.isCanceled == true) { callback.onWriteCancelled(); return }
-                    document = PdfDocument()
-                    val page = document.startPage(PdfDocument.PageInfo.Builder(A4_WIDTH_PT, A4_HEIGHT_PT, 1).create())
-                    val logo = context.getDrawable(R.drawable.ic_center_logo)
-                    bitmap = HtmlRasterizer.rasterize(html, A4_WIDTH_PT, A4_HEIGHT_PT, if (logo != null) 76 else 0)
-                    if (logo != null) {
-                        val size = 58
-                        val left = (A4_WIDTH_PT - size) / 2
-                        logo.setBounds(left, 8, left + size, 8 + size)
-                        logo.draw(Canvas(bitmap))
+                    if (cancellationSignal?.isCanceled == true) {
+                        callback.onWriteCancelled()
+                        return
                     }
-                    page.canvas.drawBitmap(bitmap, 0f, 0f, null)
-                    document.finishPage(page)
-                    destination?.let { fd -> FileOutputStream(fd.fileDescriptor).use { document.writeTo(it) } }
-                    callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
+                    val totalPages = HtmlRasterizer.pageCount(html, A4_WIDTH_PT, A4_HEIGHT_PT, logoTopInset)
+                    val requestedPages = pages?.flatMap { range ->
+                        (range.start.coerceAtLeast(0)..range.end.coerceAtMost(totalPages - 1)).toList()
+                    }?.distinct()?.filter { it in 0 until totalPages } ?: (0 until totalPages).toList()
+
+                    document = PdfDocument()
+                    requestedPages.forEach { pageIndex ->
+                        if (cancellationSignal?.isCanceled == true) {
+                            callback.onWriteCancelled()
+                            return
+                        }
+                        val page = document.startPage(
+                            PdfDocument.PageInfo.Builder(A4_WIDTH_PT, A4_HEIGHT_PT, pageIndex + 1).create(),
+                        )
+                        bitmap = HtmlRasterizer.rasterizePage(
+                            html = html,
+                            widthPx = A4_WIDTH_PT,
+                            heightPx = A4_HEIGHT_PT,
+                            pageIndex = pageIndex,
+                            topInset = logoTopInset,
+                        )
+                        if (pageIndex == 0) {
+                            val logo = context.getDrawable(R.drawable.ic_center_logo)
+                            if (logo != null) {
+                                val size = 58
+                                val left = (A4_WIDTH_PT - size) / 2
+                                logo.setBounds(left, 8, left + size, 8 + size)
+                                logo.draw(Canvas(bitmap))
+                            }
+                        }
+                        page.canvas.drawBitmap(bitmap, 0f, 0f, null)
+                        document.finishPage(page)
+                        bitmap.recycle()
+                        bitmap = null
+                    }
+                    destination?.let { fd ->
+                        FileOutputStream(fd.fileDescriptor).use { output -> document.writeTo(output) }
+                    }
+                    callback.onWriteFinished(requestedPages.map { PageRange(it, it) }.toTypedArray())
                 } catch (e: Exception) {
                     callback.onWriteFailed(e.message ?: "تعذر إنشاء مستند الطباعة")
                 } finally {
