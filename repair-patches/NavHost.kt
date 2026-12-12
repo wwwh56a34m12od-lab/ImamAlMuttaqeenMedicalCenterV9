@@ -1,11 +1,13 @@
 package com.imam.muttaqeen.v9.core.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
-import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavType
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -22,119 +24,101 @@ import com.imam.muttaqeen.v9.feature.visits.VisitFormScreen
 import com.imam.muttaqeen.v9.feature.visits.VisitListScreen
 import com.imam.muttaqeen.v9.feature.visits.VisitViewModel
 import com.imam.muttaqeen.v9.feature.diagnosis.DiagnosisScreen
+import kotlinx.coroutines.launch
 
 @Composable
 fun AppNavHost(navController: NavHostController) {
     val context = LocalContext.current
     val sessionManager = remember(context) { SessionManager(context.applicationContext) }
+    val scope = rememberCoroutineScope()
 
     NavHost(navController = navController, startDestination = "login") {
         composable("login") {
-            val loginViewModel = remember(sessionManager) { LoginViewModel(sessionManager) }
-            LoginScreen(
-                viewModel = loginViewModel,
-                onLoginSuccess = {
-                    navController.navigate("dashboard") {
-                        popUpTo("login") { inclusive = true }
-                        launchSingleTop = true
-                    }
-                },
-            )
+            val viewModel = remember(sessionManager) { LoginViewModel(sessionManager) }
+            LoginScreen(viewModel = viewModel) {
+                navController.navigate("dashboard") {
+                    popUpTo("login") { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
         }
-
         composable("dashboard") {
-            val dashboardViewModel: DashboardViewModel = viewModel()
+            val viewModel = remember { DashboardViewModel() }
             DashboardScreen(
-                viewModel = dashboardViewModel,
-                onNavigate = { route ->
-                    when (route) {
-                        "visits", "visits/0" -> navController.navigate("patients")
-                        else -> navController.navigate(route)
-                    }
-                },
+                viewModel = viewModel,
+                onNavigate = { route -> navController.navigate(route) },
                 onLogout = {
+                    scope.launch { sessionManager.clearSession() }
                     navController.navigate("login") {
-                        popUpTo("dashboard") { inclusive = true }
+                        popUpTo(0) { inclusive = true }
                         launchSingleTop = true
                     }
                 },
             )
         }
-
         composable("patients") {
-            val patientViewModel: PatientViewModel = viewModel()
+            val viewModel = remember { PatientViewModel() }
             PatientListScreen(
-                viewModel = patientViewModel,
+                viewModel = viewModel,
                 onBack = { navController.popBackStack() },
                 onAddPatient = { navController.navigate("patient_form") },
-                onOpenPatient = { patientId -> navController.navigate("patient_detail/$patientId") },
+                onOpenPatient = { id -> navController.navigate("patient_detail/$id") },
             )
         }
-
-        composable("patient_form") {
-            val patientViewModel: PatientViewModel = viewModel()
-            PatientFormScreen(
-                viewModel = patientViewModel,
-                patientId = null,
-                onBack = { navController.popBackStack() },
-                onSaved = { navController.popBackStack() },
-            )
-        }
-
         composable(
-            route = "patient_edit/{patientId}",
-            arguments = listOf(navArgument("patientId") { type = NavType.LongType }),
+            route = "patient_form?patientId={patientId}",
+            arguments = listOf(navArgument("patientId") { type = NavType.LongType; defaultValue = -1L }),
         ) { entry ->
-            val patientId = requireNotNull(entry.arguments?.getLong("patientId"))
-            val patientViewModel: PatientViewModel = viewModel()
+            val viewModel = remember { PatientViewModel() }
+            val id = entry.arguments?.getLong("patientId")?.takeIf { it > 0L }
             PatientFormScreen(
-                viewModel = patientViewModel,
-                patientId = patientId,
+                viewModel = viewModel,
+                patientId = id,
                 onBack = { navController.popBackStack() },
                 onSaved = { navController.popBackStack() },
             )
         }
-
         composable(
             route = "patient_detail/{patientId}",
             arguments = listOf(navArgument("patientId") { type = NavType.LongType }),
         ) { entry ->
-            val patientId = requireNotNull(entry.arguments?.getLong("patientId"))
+            val id = entry.arguments?.getLong("patientId") ?: return@composable
             PatientDetailScreen(
-                patientId = patientId,
+                patientId = id,
                 onBack = { navController.popBackStack() },
-                onEdit = { id -> navController.navigate("patient_edit/$id") },
+                onEdit = { patientId -> navController.navigate("patient_form?patientId=$patientId") },
                 onNavigate = { route -> navController.navigate(route) },
             )
         }
-
         composable(
             route = "visits/{patientId}",
             arguments = listOf(navArgument("patientId") { type = NavType.LongType }),
         ) { entry ->
-            val patientId = requireNotNull(entry.arguments?.getLong("patientId"))
-            VisitListScreen(
-                patientId = patientId,
-                onBack = { navController.popBackStack() },
-                onAddVisit = { navController.navigate("visit_form/$patientId") },
-                onOpenVisit = { visitId -> navController.navigate("diagnosis/$patientId/$visitId") },
-            )
+            val patientId = entry.arguments?.getLong("patientId") ?: return@composable
+            if (patientId <= 0L) {
+                PendingFeatureScreen("لعرض الزيارات، افتح ملف المريض أولاً ثم اختر سجل الزيارات.")
+            } else {
+                VisitListScreen(
+                    patientId = patientId,
+                    onBack = { navController.popBackStack() },
+                    onAddVisit = { navController.navigate("visit_form/$patientId") },
+                    onOpenVisit = { visitId -> navController.navigate("diagnosis/$patientId/$visitId") },
+                )
+            }
         }
-
         composable(
             route = "visit_form/{patientId}",
             arguments = listOf(navArgument("patientId") { type = NavType.LongType }),
         ) { entry ->
-            val patientId = requireNotNull(entry.arguments?.getLong("patientId"))
-            val visitViewModel: VisitViewModel = viewModel()
+            val patientId = entry.arguments?.getLong("patientId") ?: return@composable
+            val viewModel = remember { VisitViewModel() }
             VisitFormScreen(
-                viewModel = visitViewModel,
+                viewModel = viewModel,
                 patientId = patientId,
                 onBack = { navController.popBackStack() },
                 onVisitSaved = { visitId -> navController.navigate("diagnosis/$patientId/$visitId") },
             )
         }
-
         composable(
             route = "diagnosis/{patientId}/{visitId}",
             arguments = listOf(
@@ -142,46 +126,70 @@ fun AppNavHost(navController: NavHostController) {
                 navArgument("visitId") { type = NavType.LongType },
             ),
         ) { entry ->
-            val patientId = requireNotNull(entry.arguments?.getLong("patientId"))
-            val visitId = requireNotNull(entry.arguments?.getLong("visitId"))
-            DiagnosisScreen(
-                patientId = patientId,
-                visitId = visitId,
-                onBack = { navController.popBackStack() },
-            )
+            val patientId = entry.arguments?.getLong("patientId") ?: return@composable
+            val visitId = entry.arguments?.getLong("visitId") ?: return@composable
+            DiagnosisScreen(patientId = patientId, visitId = visitId, onBack = { navController.popBackStack() })
         }
 
-        composable("dictionary") { androidx.compose.material3.Text("القاموس الطبي") }
-        composable("laboratory") { androidx.compose.material3.Text("وحدة المختبر") }
         composable(
             route = "lab_order?patientId={patientId}",
-            arguments = listOf(navArgument("patientId") { type = NavType.LongType }),
-        ) { androidx.compose.material3.Text("طلب فحص مختبري") }
-        composable("radiology") { androidx.compose.material3.Text("وحدة الأشعة") }
+            arguments = listOf(navArgument("patientId") { type = NavType.LongType; defaultValue = -1L }),
+        ) { entry ->
+            val id = entry.arguments?.getLong("patientId") ?: -1L
+            PendingFeatureScreen("طلب فحص مختبري للمريض رقم $id")
+        }
         composable(
             route = "radiology_order?patientId={patientId}",
-            arguments = listOf(navArgument("patientId") { type = NavType.LongType }),
-        ) { androidx.compose.material3.Text("طلب أشعة أو سونار") }
-        composable("pharmacy") { androidx.compose.material3.Text("وحدة الصيدلية") }
+            arguments = listOf(navArgument("patientId") { type = NavType.LongType; defaultValue = -1L }),
+        ) { entry ->
+            val id = entry.arguments?.getLong("patientId") ?: -1L
+            PendingFeatureScreen("طلب أشعة للمريض رقم $id")
+        }
         composable(
             route = "prescription?patientId={patientId}",
-            arguments = listOf(navArgument("patientId") { type = NavType.LongType }),
-        ) { androidx.compose.material3.Text("الوصفة الطبية") }
-        composable("vaccines") { androidx.compose.material3.Text("وحدة التطعيمات") }
-        composable(
-            route = "vaccines/{patientId}",
-            arguments = listOf(navArgument("patientId") { type = NavType.LongType }),
-        ) { androidx.compose.material3.Text("سجل تطعيمات المريض") }
+            arguments = listOf(navArgument("patientId") { type = NavType.LongType; defaultValue = -1L }),
+        ) { entry ->
+            val id = entry.arguments?.getLong("patientId") ?: -1L
+            PendingFeatureScreen("وصفة طبية للمريض رقم $id")
+        }
         composable(
             route = "maternity/{patientId}",
             arguments = listOf(navArgument("patientId") { type = NavType.LongType }),
-        ) { androidx.compose.material3.Text("سجل الأمومة والطفولة") }
-        composable("nutrition") { androidx.compose.material3.Text("وحدة التغذية") }
-        composable("inventory") { androidx.compose.material3.Text("وحدة المخزون") }
-        composable("accounting") { androidx.compose.material3.Text("وحدة الحسابات") }
-        composable("reports") { androidx.compose.material3.Text("التقارير") }
-        composable("employees") { androidx.compose.material3.Text("الموظفون") }
-        composable("users") { androidx.compose.material3.Text("المستخدمون") }
-        composable("settings") { androidx.compose.material3.Text("الإعدادات") }
+        ) { entry ->
+            PendingFeatureScreen("ملف الأمومة للمريضة رقم ${entry.arguments?.getLong("patientId")}")
+        }
+        composable(
+            route = "vaccines/{patientId}",
+            arguments = listOf(navArgument("patientId") { type = NavType.LongType }),
+        ) { entry ->
+            PendingFeatureScreen("التطعيمات للمريض رقم ${entry.arguments?.getLong("patientId")}")
+        }
+
+        listOf(
+            "laboratory" to "وحدة المختبر — واجهة التشغيل غير مكتملة بعد",
+            "radiology" to "وحدة الأشعة — واجهة التشغيل غير مكتملة بعد",
+            "pharmacy" to "وحدة الصيدلية — واجهة التشغيل غير مكتملة بعد",
+            "vaccines" to "وحدة التطعيمات — واجهة التشغيل غير مكتملة بعد",
+            "nutrition" to "وحدة التغذية — واجهة التشغيل غير مكتملة بعد",
+            "inventory" to "وحدة المخزون — واجهة التشغيل غير مكتملة بعد",
+            "accounting" to "وحدة الحسابات — واجهة التشغيل غير مكتملة بعد",
+            "reports" to "التقارير — واجهة التشغيل غير مكتملة بعد",
+            "settings" to "الإعدادات — واجهة التشغيل غير مكتملة بعد",
+            "employees" to "الموظفون — واجهة التشغيل غير مكتملة بعد",
+            "users" to "المستخدمون — واجهة التشغيل غير مكتملة بعد",
+            "dictionary" to "القاموس الطبي — افتح شاشة التشخيص للوصول إلى الترجمة",
+        ).forEach { (route, label) ->
+            composable(route) { PendingFeatureScreen(label) }
+        }
+    }
+}
+
+@Composable
+private fun PendingFeatureScreen(message: String) {
+    androidx.compose.material3.Scaffold { padding ->
+        androidx.compose.material3.Text(
+            text = message,
+            modifier = androidx.compose.ui.Modifier.padding(padding).padding(24.dp),
+        )
     }
 }
