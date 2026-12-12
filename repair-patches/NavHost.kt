@@ -153,9 +153,29 @@ fun AppNavHost(navController: NavHostController) {
 
         composable("dictionary") { androidx.compose.material3.Text("القاموس الطبي") }
         composable("laboratory") { androidx.compose.material3.Text("وحدة المختبر") }
+        composable(
+            route = "lab_order?patientId={patientId}",
+            arguments = listOf(navArgument("patientId") { type = NavType.LongType }),
+        ) { androidx.compose.material3.Text("طلب فحص مختبري") }
         composable("radiology") { androidx.compose.material3.Text("وحدة الأشعة") }
+        composable(
+            route = "radiology_order?patientId={patientId}",
+            arguments = listOf(navArgument("patientId") { type = NavType.LongType }),
+        ) { androidx.compose.material3.Text("طلب أشعة أو سونار") }
         composable("pharmacy") { androidx.compose.material3.Text("وحدة الصيدلية") }
+        composable(
+            route = "prescription?patientId={patientId}",
+            arguments = listOf(navArgument("patientId") { type = NavType.LongType }),
+        ) { androidx.compose.material3.Text("الوصفة الطبية") }
         composable("vaccines") { androidx.compose.material3.Text("وحدة التطعيمات") }
+        composable(
+            route = "vaccines/{patientId}",
+            arguments = listOf(navArgument("patientId") { type = NavType.LongType }),
+        ) { androidx.compose.material3.Text("سجل تطعيمات المريض") }
+        composable(
+            route = "maternity/{patientId}",
+            arguments = listOf(navArgument("patientId") { type = NavType.LongType }),
+        ) { androidx.compose.material3.Text("سجل الأمومة والطفولة") }
         composable("nutrition") { androidx.compose.material3.Text("وحدة التغذية") }
         composable("inventory") { androidx.compose.material3.Text("وحدة المخزون") }
         composable("accounting") { androidx.compose.material3.Text("وحدة الحسابات") }
