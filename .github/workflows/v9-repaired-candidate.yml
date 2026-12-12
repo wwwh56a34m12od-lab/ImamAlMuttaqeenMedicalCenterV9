@@ -56,6 +56,7 @@ jobs:
           install -D repair-patches/ImamMedicalApp.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/ImamMedicalApp.kt"
           install -D repair-patches/NavHost.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/core/navigation/NavHost.kt"
           install -D repair-patches/strings-en.xml "$CANDIDATE_DIR/app/src/main/res/values-en/strings.xml"
+          install -D repair-patches/PasswordHasher.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/core/security/PasswordHasher.kt"
           cat > "$CANDIDATE_DIR/REPAIRED_CANDIDATE.md" <<'EOF'
           # V9 REPAIRED CANDIDATE — NOT A VERIFIED RELEASE
           Candidate identity: V9_REPAIRED_CANDIDATE_2026-12-12
