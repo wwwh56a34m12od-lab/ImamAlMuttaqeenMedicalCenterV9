@@ -67,6 +67,9 @@ jobs:
           install -D repair-patches/DiagnosisScreen.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/feature/diagnosis/DiagnosisScreen.kt"
           install -D repair-patches/DashboardViewModel.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/feature/dashboard/DashboardViewModel.kt"
           install -D repair-patches/app-build.gradle.kts "$CANDIDATE_DIR/app/build.gradle.kts"
+          install -D repair-patches/PatientDetailScreen.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/feature/patients/PatientDetailScreen.kt"
+          install -D repair-patches/VisitListScreen.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/feature/visits/VisitListScreen.kt"
+          install -D repair-patches/data_extraction_rules.xml "$CANDIDATE_DIR/app/src/main/res/xml/data_extraction_rules.xml"
           cat > "$CANDIDATE_DIR/REPAIRED_CANDIDATE.md" <<'EOF'
           # V9 REPAIRED CANDIDATE — NOT A VERIFIED RELEASE
           Candidate identity: V9_REPAIRED_CANDIDATE_2026-12-12
