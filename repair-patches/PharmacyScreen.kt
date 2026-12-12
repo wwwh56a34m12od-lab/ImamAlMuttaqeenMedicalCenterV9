@@ -56,14 +56,14 @@ fun PharmacyScreen(onBack: () -> Unit) {
             LabeledTextField(en, { en = it }, "اسم الدواء بالإنجليزية")
             LabeledTextField(strength, { strength = it }, "التركيز (اختياري)")
             LabeledTextField(form, { form = it }, "الشكل الدوائي (اختياري)")
-            PrimaryButton("حفظ الدواء", enabled = !busy && code.isNotBlank() && ar.isNotBlank() && en.isNotBlank()) {
+            PrimaryButton(text = "حفظ الدواء", enabled = !busy && code.isNotBlank() && ar.isNotBlank() && en.isNotBlank(), onClick = {
                 busy = true
                 scope.launch {
                     runCatching { repo.addMedicine(MedicineEntity(code=code.trim(), nameAr=ar.trim(), nameEn=en.trim(), strength=strength.ifBlank { null }, dosageForm=form.ifBlank { null })) }
                         .onSuccess { code=""; ar=""; en=""; strength=""; form=""; message="تم حفظ الدواء." }
                         .onFailure { message="تعذر حفظ الدواء: ${it.message ?: "تحقق من الرمز"}" }
                     busy = false
-                }
+                })
             }
             selected?.let { med ->
                 Text("دفعات الدواء: ${med.nameAr}", style = MaterialTheme.typography.titleMedium)
@@ -78,7 +78,7 @@ fun PharmacyScreen(onBack: () -> Unit) {
                 LabeledTextField(quantity, { quantity=it }, "الكمية")
                 LabeledTextField(expiry, { expiry=it }, "الانتهاء YYYY-MM-DD (اختياري)")
                 val expiryValid = expiry.isBlank() || runCatching { LocalDate.parse(expiry) }.isSuccess
-                PrimaryButton("استلام الدفعة وتحديث المخزون", enabled = !busy && batchNo.isNotBlank() && (quantity.toDoubleOrNull() ?: 0.0) > 0.0 && expiryValid) {
+                PrimaryButton(text = "استلام الدفعة وتحديث المخزون", enabled = !busy && batchNo.isNotBlank() && (quantity.toDoubleOrNull() ?: 0.0) > 0.0 && expiryValid, onClick = {
                     busy = true
                     scope.launch {
                         runCatching {
@@ -88,7 +88,7 @@ fun PharmacyScreen(onBack: () -> Unit) {
                             batches = repo.getBatches(med.id); batchNo=""; quantity=""; expiry=""; message="تم استلام الدفعة وتحديث رصيد المخزون وسجل الحركة."
                         }.onFailure { message="تعذر استلام الدفعة: ${it.message ?: "راجع البيانات"}" }
                         busy = false
-                    }
+                    })
                 }
             }
             message?.let { Text(it, color=MaterialTheme.colorScheme.primary) }
