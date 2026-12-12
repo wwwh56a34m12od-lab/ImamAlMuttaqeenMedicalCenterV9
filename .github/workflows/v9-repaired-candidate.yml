@@ -58,6 +58,7 @@ jobs:
           install -D repair-patches/LoginScreen.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/feature/authentication/LoginScreen.kt"
           install -D repair-patches/LoginViewModel.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/feature/authentication/LoginViewModel.kt"
           install -D repair-patches/ImamMedicalApp.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/ImamMedicalApp.kt"
+          install -D repair-patches/AppContainer.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/data/local/AppContainer.kt"
           install -D repair-patches/NavHost.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/core/navigation/NavHost.kt"
           install -D repair-patches/DashboardScreen.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/feature/dashboard/DashboardScreen.kt"
           install -D repair-patches/ReportsScreen.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/feature/reports/ReportsScreen.kt"
