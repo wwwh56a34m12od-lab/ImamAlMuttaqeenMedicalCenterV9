@@ -37,10 +37,10 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.util.Locale
 
-private enum class ReportPeriod(val title: String, val days: Long) {
-    WEEK("أسبوع", 7),
-    MONTH("شهر", 30),
-    YEAR("سنة", 365),
+private enum class ReportPeriod(val title: String) {
+    WEEK("أسبوع"),
+    MONTH("شهر"),
+    YEAR("سنة"),
 }
 
 private data class ReportSnapshot(
@@ -73,7 +73,11 @@ fun ReportsScreen(onBack: () -> Unit) {
 
     LaunchedEffect(period, patients) {
         val today = LocalDate.now()
-        val fromDate = today.minusDays(period.days - 1)
+        val fromDate = when (period) {
+            ReportPeriod.WEEK -> today.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+            ReportPeriod.MONTH -> today.withDayOfMonth(1)
+            ReportPeriod.YEAR -> today.withDayOfYear(1)
+        }
         val from = DateUtils.fromLocalDate(fromDate)
         val to = DateUtils.endOfDay(DateUtils.fromLocalDate(today))
         val report = repositories.reportRepository
@@ -145,7 +149,8 @@ fun ReportsScreen(onBack: () -> Unit) {
             SectionHeader("الخدمات الطبية")
             StatRow(listOf(snapshot.labOrders.toString() to "المختبر", snapshot.radiologyOrders.toString() to "الأشعة", snapshot.prescriptions.toString() to "الوصفات"))
             StatRow(listOf(snapshot.deliveries.toString() to "الولادات"))
-            SectionHeader("التقارير العمرية")
+            SectionHeader("التوزيع العمري للمرضى الحاليين")
+            Text("يشمل هذا التوزيع جميع ملفات المرضى المسجلة حالياً، وليس فقط المرضى الجدد خلال الفترة المختارة.", style = MaterialTheme.typography.bodySmall)
             snapshot.ageGroups.forEach { (label, count) ->
                 Text("$label: $count", style = MaterialTheme.typography.bodyLarge)
             }

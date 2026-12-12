@@ -65,7 +65,7 @@ fun DiagnosisScreen(
             Spacer(Modifier.height(12.dp))
             LabeledTextField(
                 value = originalText,
-                onValueChange = { originalText = it },
+                onValueChange = { originalText = it; translation = null; translatedTermId = null },
                 label = "نص التشخيص",
                 singleLine = false,
             )
@@ -81,6 +81,7 @@ fun DiagnosisScreen(
                             onClick = {
                                 originalLanguage = lang
                                 translation = null
+                        translatedTermId = null
                             },
                         )
                         Text(label)
@@ -99,7 +100,8 @@ fun DiagnosisScreen(
                         val target = if (originalLanguage == "ar") "en" else "ar"
                         val result = dictionary.translate(originalText.trim(), originalLanguage, target)
                         translation = result
-                        message = if (result != null) "الترجمة المقترحة (غير معتمدة)" else "لا يوجد مصطلح مطابق في القاموس"
+                        translatedTermId = if (result != null) dictionary.findExactTerm(originalText.trim()).firstOrNull()?.id else null
+                        message = if (result != null) "تم العثور على ترجمة معتمدة" else "لا توجد ترجمة معتمدة مطابقة في القاموس"
                     }
                 },
             )
@@ -133,6 +135,7 @@ fun DiagnosisScreen(
                             originalText = cleanText,
                             originalLanguage = originalLanguage,
                             translation = translation,
+                            termId = translatedTermId,
                             isApproved = false,
                         )
                         dictionary.saveDiagnosisEntry(entry)

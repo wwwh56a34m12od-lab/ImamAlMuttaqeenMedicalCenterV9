@@ -25,6 +25,7 @@ import com.imam.muttaqeen.v9.feature.visits.VisitListScreen
 import com.imam.muttaqeen.v9.feature.visits.VisitViewModel
 import com.imam.muttaqeen.v9.feature.diagnosis.DiagnosisScreen
 import com.imam.muttaqeen.v9.feature.reports.ReportsScreen
+import com.imam.muttaqeen.v9.feature.dictionary.DictionaryScreen
 import kotlinx.coroutines.launch
 
 @Composable
@@ -167,6 +168,7 @@ fun AppNavHost(navController: NavHostController) {
         }
 
         composable("reports") { ReportsScreen(onBack = { navController.popBackStack() }) }
+        composable("dictionary") { DictionaryScreen(onBack = { navController.popBackStack() }) }
 
         listOf(
             "laboratory" to "وحدة المختبر — واجهة التشغيل غير مكتملة بعد",
@@ -176,11 +178,9 @@ fun AppNavHost(navController: NavHostController) {
             "nutrition" to "وحدة التغذية — واجهة التشغيل غير مكتملة بعد",
             "inventory" to "وحدة المخزون — واجهة التشغيل غير مكتملة بعد",
             "accounting" to "وحدة الحسابات — واجهة التشغيل غير مكتملة بعد",
-            "reports" to "التقارير — واجهة التشغيل غير مكتملة بعد",
             "settings" to "الإعدادات — واجهة التشغيل غير مكتملة بعد",
             "employees" to "الموظفون — واجهة التشغيل غير مكتملة بعد",
             "users" to "المستخدمون — واجهة التشغيل غير مكتملة بعد",
-            "dictionary" to "القاموس الطبي — افتح شاشة التشخيص للوصول إلى الترجمة",
         ).forEach { (route, label) ->
             composable(route) { PendingFeatureScreen(label) }
         }
