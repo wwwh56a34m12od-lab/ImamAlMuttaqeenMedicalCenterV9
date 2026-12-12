@@ -25,6 +25,7 @@ fun PrescriptionScreen(patientId: Long, onBack: () -> Unit) {
     val prescriptions by pharmacy.observePrescriptions(patientId).collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     var patientName by remember { mutableStateOf("") }
+    var patientFileNumber by remember { mutableStateOf("") }
     var selectedMedicineId by remember { mutableStateOf<Long?>(null) }
     var selectedPrescriptionId by remember { mutableStateOf<Long?>(null) }
     var selectedItems by remember { mutableStateOf(emptyList<PrescriptionItemEntity>()) }
@@ -40,7 +41,10 @@ fun PrescriptionScreen(patientId: Long, onBack: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
 
     LaunchedEffect(patientId) {
-        patientName = repositories.patientRepository.getPatientById(patientId)?.fullName.orEmpty()
+        repositories.patientRepository.getPatientById(patientId)?.let { patient ->
+            patientName = patient.fullName
+            patientFileNumber = patient.fileNumber
+        }
     }
     LaunchedEffect(selectedPrescriptionId) {
         val id = selectedPrescriptionId
@@ -126,8 +130,8 @@ fun PrescriptionScreen(patientId: Long, onBack: () -> Unit) {
                             .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
                         val rows = selectedItems.joinToString("") { item ->
                             val med = medicines.firstOrNull { it.id == item.medicineId }
-                            "<p><b>${med?.nameAr ?: "دواء #${item.medicineId}"}</b>" +
-                                " — ${med?.nameEn.orEmpty()}" +
+                            "<p><b>${escapeHtml(med?.nameAr ?: "دواء #${item.medicineId}")}</b>" +
+                                " — ${escapeHtml(med?.nameEn.orEmpty())}" +
                                 "<br>الجرعة: ${escapeHtml(item.dosage.orEmpty())}" +
                                 " | التكرار: ${escapeHtml(item.frequency.orEmpty())}" +
                                 " | المدة: ${escapeHtml(item.duration.orEmpty())}" +
@@ -139,7 +143,7 @@ fun PrescriptionScreen(patientId: Long, onBack: () -> Unit) {
                         }.orEmpty()
                         val body = "<h2>وصفة طبية</h2>" +
                             "<p>اسم المريض: ${escapeHtml(patientName)}</p>" +
-                            "<p>رقم الملف: $patientId | رقم الوصفة: $id | التاريخ: $date</p>" +
+                            "<p>رقم الملف: ${escapeHtml(patientFileNumber)} | رقم الوصفة: $id | التاريخ: $date</p>" +
                             rows +
                             "<p>ملاحظات: ${escapeHtml(selectedPrescription?.notes.orEmpty())}</p>" +
                             "<p>توقيع الطبيب: ____________________</p>"
