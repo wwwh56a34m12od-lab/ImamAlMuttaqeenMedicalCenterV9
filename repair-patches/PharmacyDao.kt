@@ -63,6 +63,69 @@ interface PharmacyDao {
     suspend fun getDispensedQuantity(itemId: Long): Double
     @Query("SELECT COUNT(*) FROM prescription_items pi WHERE pi.prescriptionId = :prescriptionId AND (SELECT COALESCE(SUM(dr.quantity), 0) FROM dispensing_records dr WHERE dr.prescriptionItemId = pi.id) < pi.quantity")
     suspend fun getUndispensedItemCount(prescriptionId: Long): Int
+
+    @Transaction
+    suspend fun dispensePrescriptionItemFromValidBatches(
+        prescriptionItemId: Long,
+        dispensedBy: Long?,
+        now: Long,
+    ): Boolean {
+        val item = getPrescriptionItemById(prescriptionItemId) ?: return false
+        val prescription = getPrescriptionById(item.prescriptionId) ?: return false
+        if (prescription.status != "active") return false
+        val remaining = item.quantity - getDispensedQuantity(item.id)
+        if (!remaining.isFinite() || remaining <= 0.000001) return false
+        val batches = getValidBatches(item.medicineId, now)
+        if (batches.sumOf { it.quantity } + 0.000001 < remaining) return false
+        val inventory = getInventoryForMedicine(item.medicineId) ?: return false
+        if (inventory.availableQuantity + 0.000001 < remaining || inventory.totalQuantity + 0.000001 < remaining) return false
+
+        var needed = remaining
+        val allocations = mutableListOf<Pair<MedicineBatchEntity, Double>>()
+        for (batch in batches) {
+            if (needed <= 0.000001) break
+            val take = minOf(batch.quantity, needed)
+            if (take > 0.0) allocations += batch to take
+            needed -= take
+        }
+        if (needed > 0.000001) return false
+
+        allocations.forEach { (batch, take) ->
+            check(decrementBatchStock(batch.id, item.medicineId, take, now) == 1)
+            insertDispensing(DispensingRecordEntity(
+                prescriptionItemId = item.id,
+                batchId = batch.id,
+                quantity = take,
+                dispensedBy = dispensedBy,
+                dispensedAt = now,
+            ))
+            insertMovement(MedicineMovementEntity(
+                medicineId = item.medicineId,
+                batchId = batch.id,
+                movementType = "dispense",
+                quantity = take,
+                referenceId = prescription.id,
+                timestamp = now,
+                notes = "Prescription #${prescription.id}",
+            ))
+        }
+        check(updateInventoryForMedicine(
+            item.medicineId,
+            inventory.totalQuantity - remaining,
+            inventory.availableQuantity - remaining,
+            now,
+        ) == 1)
+        insertInventoryMovement(InventoryMovementEntity(
+            medicineId = item.medicineId,
+            movementType = "sale",
+            quantity = -remaining,
+            referenceId = prescription.id,
+            timestamp = now,
+            notes = "Prescription #${prescription.id} dispensed",
+        ))
+        if (getUndispensedItemCount(prescription.id) == 0) markPrescriptionDispensed(prescription.id)
+        return true
+    }
     @Query("UPDATE prescriptions SET status = 'dispensed' WHERE id = :prescriptionId AND status = 'active'")
     suspend fun markPrescriptionDispensed(prescriptionId: Long): Int
 
