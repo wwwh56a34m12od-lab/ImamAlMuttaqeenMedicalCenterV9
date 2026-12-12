@@ -45,7 +45,8 @@ private val addressKey = stringPreferencesKey("center_address")
 fun SettingsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val settings by context.clinicSettingsStore.data.map { it[phoneKey].orEmpty() to it[addressKey].orEmpty() }.collectAsState(initial = "" to "")
+    val settingsFlow = remember(context) { context.clinicSettingsStore.data.map { it[phoneKey].orEmpty() to it[addressKey].orEmpty() } }
+    val settings by settingsFlow.collectAsState(initial = "" to "")
     var phone by remember(settings.first) { mutableStateOf(settings.first) }
     var address by remember(settings.second) { mutableStateOf(settings.second) }
     var message by remember { mutableStateOf<String?>(null) }
