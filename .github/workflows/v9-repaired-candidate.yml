@@ -77,9 +77,10 @@ jobs:
 
       - name: Package verified candidate source
         run: |
-          zip -qr V9_REPAIRED_CANDIDATE_2026-12-12.zip V9_REPAIRED_CANDIDATE_2026-12-12
+          zip -qr V9_REPAIRED_CANDIDATE_2026-12-12.zip V9_REPAIRED_CANDIDATE_2026-12-12 -x "V9_REPAIRED_CANDIDATE_2026-12-12/.gradle/*" "V9_REPAIRED_CANDIDATE_2026-12-12/build/*" "V9_REPAIRED_CANDIDATE_2026-12-12/app/build/*"
 
       - name: Commit verified archive to candidate branch
+        if: github.event_name == 'push'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
