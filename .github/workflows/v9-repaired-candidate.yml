@@ -6,9 +6,11 @@ on:
       - release/v9-repaired-candidate-2026-12-12
     paths-ignore:
       - V9_REPAIRED_CANDIDATE_2026-12-12.zip
-  pull_request:
-    branches: [ main ]
   workflow_dispatch:
+
+concurrency:
+  group: v9-repaired-candidate-verification
+  cancel-in-progress: true
 
 permissions:
   contents: write
