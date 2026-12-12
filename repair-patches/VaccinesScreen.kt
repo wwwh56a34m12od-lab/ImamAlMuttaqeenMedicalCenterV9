@@ -35,13 +35,13 @@ fun VaccinesScreen(patientId:Long,onBack:()->Unit){
    OutlinedTextField(ar,{ar=it},label={Text("اسم اللقاح بالعربية")},modifier=Modifier.fillMaxWidth())
    OutlinedTextField(en,{en=it},label={Text("Vaccine name in English")},modifier=Modifier.fillMaxWidth())
    Button(enabled=!busy&&code.isNotBlank()&&ar.isNotBlank()&&en.isNotBlank(),onClick={scope.launch{busy=true;runCatching{repo.addVaccine(VaccineCatalogEntity(code=code.trim(),nameAr=ar.trim(),nameEn=en.trim()))}.onSuccess{message="تمت إضافة اللقاح.";code="";ar="";en=""}.onFailure{message="تعذر الإضافة؛ تحقق من عدم تكرار الرمز: ${it.message}"};busy=false}},modifier=Modifier.fillMaxWidth()){Text("إضافة لقاح للدليل")}
-   vaccines.forEach{v->Card(Modifier.fillMaxWidth(),onClick={selectedVaccine=v.id}){Column(Modifier.padding(12.dp)){Text("${v.nameAr} — ${v.nameEn}");Text("الرمز: ${v.code}${if(selectedVaccine==v.id)" • محدد" else ""}")}}}
+   vaccines.forEach{v->Card(onClick={selectedVaccine=v.id}, modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){Text("${v.nameAr} — ${v.nameEn}");Text("الرمز: ${v.code}${if(selectedVaccine==v.id)" • محدد" else ""}")}}}
    selectedVaccine?.let{id->
     Text("جرعات اللقاح المحدد",style=MaterialTheme.typography.titleMedium)
     OutlinedTextField(doseNo,{doseNo=it},label={Text("رقم الجرعة")},modifier=Modifier.fillMaxWidth())
     OutlinedTextField(age,{age=it},label={Text("العمر الموصى به بالأشهر")},modifier=Modifier.fillMaxWidth())
     Button(enabled=!busy&&(doseNo.toIntOrNull()?:0)>0,onClick={scope.launch{busy=true;runCatching{repo.addDose(VaccineDoseEntity(vaccineId=id,doseNumber=doseNo.toInt(),recommendedAgeMonths=age.toIntOrNull()))}.onSuccess{doses=repo.getDoses(id);message="تمت إضافة الجرعة."}.onFailure{message="تعذر إضافة الجرعة: ${it.message}"};busy=false}},modifier=Modifier.fillMaxWidth()){Text("حفظ الجرعة")}
-    doses.forEach{d->Card(Modifier.fillMaxWidth(),onClick={selectedDose=d.id}){Text("الجرعة ${d.doseNumber}${d.recommendedAgeMonths?.let{" — العمر الموصى $it شهر"}.orEmpty()}${if(selectedDose==d.id)" • محددة" else ""}",Modifier.padding(12.dp))}}
+    doses.forEach{d->Card(onClick={selectedDose=d.id}, modifier=Modifier.fillMaxWidth()){Text("الجرعة ${d.doseNumber}${d.recommendedAgeMonths?.let{" — العمر الموصى $it شهر"}.orEmpty()}${if(selectedDose==d.id)" • محددة" else ""}",Modifier.padding(12.dp))}}
     OutlinedTextField(batch,{batch=it},label={Text("رقم التشغيلة")},modifier=Modifier.fillMaxWidth())
     Button(enabled=!busy&&selectedDose!=null,onClick={scope.launch{busy=true;runCatching{repo.addVaccination(PatientVaccinationEntity(patientId=patientId,doseId=selectedDose!!,administeredAt=System.currentTimeMillis(),batchNumber=batch.ifBlank{null}))}.onSuccess{message="تم تسجيل إعطاء الجرعة للمريض.";batch=""}.onFailure{message="تعذر تسجيل التطعيم: ${it.message}"};busy=false}},modifier=Modifier.fillMaxWidth()){Text("تسجيل إعطاء الجرعة")}
    }
