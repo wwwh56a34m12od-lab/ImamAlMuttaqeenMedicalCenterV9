@@ -45,7 +45,7 @@ fun InventoryScreen(onBack: () -> Unit) {
             LabeledTextField(delta, { delta=it }, "فرق الكمية السالب")
             LabeledTextField(reason, { reason=it }, "سبب النقص أو التلف")
             LabeledTextField(notes, { notes=it }, "ملاحظات (اختياري)", singleLine=false)
-            PrimaryButton("تطبيق التسوية وتسجيل الحركة", enabled=!busy && selectedId != null && (delta.toDoubleOrNull() ?: 0.0) < 0.0 && reason.isNotBlank()) {
+            PrimaryButton(text="تطبيق التسوية وتسجيل الحركة", enabled=!busy && selectedId != null && (delta.toDoubleOrNull() ?: 0.0) < 0.0 && reason.isNotBlank(), onClick = {
                 val id = selectedId ?: return@PrimaryButton
                 busy=true
                 scope.launch {
@@ -56,7 +56,7 @@ fun InventoryScreen(onBack: () -> Unit) {
                         }
                         .onFailure { message="تعذر تنفيذ التسوية: ${it.message ?: "خطأ غير معروف"}" }
                     busy=false
-                }
+                })
             }
             message?.let { Text(it, color=MaterialTheme.colorScheme.primary) }
         }
