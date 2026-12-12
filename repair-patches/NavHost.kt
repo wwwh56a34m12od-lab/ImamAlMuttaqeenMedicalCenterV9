@@ -36,6 +36,8 @@ import com.imam.muttaqeen.v9.feature.vaccines.VaccinesScreen
 import com.imam.muttaqeen.v9.feature.nutrition.NutritionScreen
 import com.imam.muttaqeen.v9.feature.employees.EmployeeScreen
 import com.imam.muttaqeen.v9.feature.accounting.AccountingScreen
+import com.imam.muttaqeen.v9.feature.users.UserManagementScreen
+import com.imam.muttaqeen.v9.feature.settings.SettingsScreen
 import kotlinx.coroutines.launch
 
 @Composable
@@ -203,12 +205,8 @@ fun AppNavHost(navController: NavHostController) {
 
         composable("accounting") { AccountingScreen(onBack = { navController.popBackStack() }) }
 
-        listOf(
-            "settings" to "الإعدادات — واجهة التشغيل غير مكتملة بعد",
-            "users" to "المستخدمون — واجهة التشغيل غير مكتملة بعد",
-        ).forEach { (route, label) ->
-            composable(route) { PendingFeatureScreen(label) }
-        }
+        composable("settings") { SettingsScreen(onBack = { navController.popBackStack() }) }
+        composable("users") { UserManagementScreen(onBack = { navController.popBackStack() }) }
     }
 }
 
