@@ -65,6 +65,7 @@ jobs:
           install -D repair-patches/UserEntities.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/data/local/entity/UserEntities.kt"
           install -D repair-patches/VisitRepository.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/data/repository/VisitRepository.kt"
           install -D repair-patches/DiagnosisScreen.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/feature/diagnosis/DiagnosisScreen.kt"
+          install -D repair-patches/DashboardViewModel.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/feature/dashboard/DashboardViewModel.kt"
           install -D repair-patches/app-build.gradle.kts "$CANDIDATE_DIR/app/build.gradle.kts"
           cat > "$CANDIDATE_DIR/REPAIRED_CANDIDATE.md" <<'EOF'
           # V9 REPAIRED CANDIDATE — NOT A VERIFIED RELEASE
@@ -86,7 +87,7 @@ jobs:
         working-directory: V9_REPAIRED_CANDIDATE_2026-12-12
         run: gradle lintDebug --no-daemon
 
-      - name: Package verified candidate source
+      - name: Upload lint reports for diagnosis\n        if: always()\n        uses: actions/upload-artifact@v4\n        with:\n          name: V9-LINT-REPORTS\n          path: |\n            V9_REPAIRED_CANDIDATE_2026-12-12/app/build/reports/lint-results-debug.html\n            V9_REPAIRED_CANDIDATE_2026-12-12/app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt\n          if-no-files-found: ignore\n          retention-days: 7\n\n      - name: Package verified candidate source
         run: |
           zip -qr V9_REPAIRED_CANDIDATE_2026-12-12.zip V9_REPAIRED_CANDIDATE_2026-12-12 -x "V9_REPAIRED_CANDIDATE_2026-12-12/.gradle/*" "V9_REPAIRED_CANDIDATE_2026-12-12/build/*" "V9_REPAIRED_CANDIDATE_2026-12-12/app/build/*"
 
