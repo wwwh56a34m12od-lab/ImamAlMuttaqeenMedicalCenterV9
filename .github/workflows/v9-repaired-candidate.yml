@@ -75,6 +75,7 @@ jobs:
           install -D repair-patches/DashboardViewModel.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/feature/dashboard/DashboardViewModel.kt"
           install -D repair-patches/app-build.gradle.kts "$CANDIDATE_DIR/app/build.gradle.kts"
           install -D repair-patches/PatientDetailScreen.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/feature/patients/PatientDetailScreen.kt"
+          install -D repair-patches/PrintHelper.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/core/printing/PrintHelper.kt"
           install -D repair-patches/VisitListScreen.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/feature/visits/VisitListScreen.kt"
           install -D repair-patches/data_extraction_rules.xml "$CANDIDATE_DIR/app/src/main/res/xml/data_extraction_rules.xml"
           install -D repair-patches/DateUtilsTest.kt "$CANDIDATE_DIR/app/src/test/java/com/imam/muttaqeen/v9/core/common/DateUtilsTest.kt"
