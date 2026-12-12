@@ -141,6 +141,16 @@ jobs:
           git commit -m "build: publish verified V9 repaired candidate archive"
           git push origin HEAD:release/v9-repaired-candidate-2026-12-12
 
+      - name: Upload extracted candidate source for engineering review
+        uses: actions/upload-artifact@v4
+        with:
+          name: V9-EXTRACTED-SOURCE-REVIEW
+          path: |
+            V9_REPAIRED_CANDIDATE_2026-12-12/
+            !V9_REPAIRED_CANDIDATE_2026-12-12/.gradle/
+            !V9_REPAIRED_CANDIDATE_2026-12-12/**/build/
+          if-no-files-found: error
+          retention-days: 7
       - name: Upload debug APK artifact
         if: steps.lint.outcome == 'success'
         uses: actions/upload-artifact@v4
