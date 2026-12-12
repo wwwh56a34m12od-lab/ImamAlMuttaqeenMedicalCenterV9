@@ -7,14 +7,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.imam.muttaqeen.v9.ServiceLocator
 import com.imam.muttaqeen.v9.core.designsystem.*
+import com.imam.muttaqeen.v9.core.printing.PrintHelper
+import com.imam.muttaqeen.v9.data.local.entity.PrintJobEntity
 import com.imam.muttaqeen.v9.data.local.entity.PrescriptionItemEntity
 import kotlinx.coroutines.launch
 
 @Composable
 fun PrescriptionScreen(patientId: Long, onBack: () -> Unit) {
+    val context = LocalContext.current
     val repositories = ServiceLocator.repositories
     val pharmacy = repositories.pharmacyRepository
     val medicines by pharmacy.observeMedicines().collectAsState(initial = emptyList())
@@ -113,6 +117,41 @@ fun PrescriptionScreen(patientId: Long, onBack: () -> Unit) {
             }
             selectedPrescriptionId?.let { id ->
                 Text("تفاصيل الوصفة رقم $id", style=MaterialTheme.typography.titleMedium)
+                val selectedPrescription = prescriptions.firstOrNull { it.id == id }
+                PrimaryButton(
+                    text = "طباعة الوصفة",
+                    enabled = selectedItems.isNotEmpty(),
+                    onClick = {
+                        fun escapeHtml(value: String): String = value
+                            .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                        val rows = selectedItems.joinToString("") { item ->
+                            val med = medicines.firstOrNull { it.id == item.medicineId }
+                            "<p><b>${med?.nameAr ?: "دواء #${item.medicineId}"}</b>" +
+                                " — ${med?.nameEn.orEmpty()}" +
+                                "<br>الجرعة: ${escapeHtml(item.dosage.orEmpty())}" +
+                                " | التكرار: ${escapeHtml(item.frequency.orEmpty())}" +
+                                " | المدة: ${escapeHtml(item.duration.orEmpty())}" +
+                                "<br>الكمية: ${item.quantity}" +
+                                "<br>التعليمات: ${escapeHtml(item.instructions.orEmpty())}</p>"
+                        }
+                        val date = selectedPrescription?.prescribedAt?.let {
+                            java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date(it))
+                        }.orEmpty()
+                        val body = "<h2>وصفة طبية</h2>" +
+                            "<p>اسم المريض: ${escapeHtml(patientName)}</p>" +
+                            "<p>رقم الملف: $patientId | رقم الوصفة: $id | التاريخ: $date</p>" +
+                            rows +
+                            "<p>ملاحظات: ${escapeHtml(selectedPrescription?.notes.orEmpty())}</p>" +
+                            "<p>توقيع الطبيب: ____________________</p>"
+                        val phone = context.getString(com.imam.muttaqeen.v9.R.string.center_phone)
+                        PrintHelper.printHtml(context, "وصفة طبية - $patientName", PrintHelper.letterheadHtml(phone, body))
+                        scope.launch {
+                            runCatching { repositories.printRepository.recordJob(PrintJobEntity(recordType = "prescription", recordId = id)) }
+                                .onSuccess { message = "تم إرسال الوصفة إلى خدمة الطباعة وتسجيل عملية الطباعة." }
+                                .onFailure { message = "أُرسلت الوصفة للطباعة، لكن تعذر تسجيل سجل الطباعة: ${it.message ?: "خطأ"}" }
+                        }
+                    },
+                )
                 selectedItems.forEach { item ->
                     val med = medicines.firstOrNull { it.id == item.medicineId }
                     val dispensed = dispensedByItem[item.id] ?: 0.0
