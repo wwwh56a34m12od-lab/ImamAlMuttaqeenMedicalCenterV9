@@ -24,6 +24,7 @@ data class DashboardStats(
     val username: String = "",
 )
 
+// Calendar-based month boundary keeps compatibility with minSdk 24.
 class DashboardViewModel : ViewModel() {
     private val _stats = MutableStateFlow(DashboardStats())
     val stats: StateFlow<DashboardStats> = _stats
