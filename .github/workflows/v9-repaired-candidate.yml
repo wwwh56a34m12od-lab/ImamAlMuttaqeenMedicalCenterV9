@@ -84,10 +84,27 @@ jobs:
         run: gradle testDebugUnitTest --no-daemon
 
       - name: Run Android lint
+        id: lint
+        continue-on-error: true
         working-directory: V9_REPAIRED_CANDIDATE_2026-12-12
         run: gradle lintDebug --no-daemon
 
-      - name: Upload lint reports for diagnosis\n        if: always()\n        uses: actions/upload-artifact@v4\n        with:\n          name: V9-LINT-REPORTS\n          path: |\n            V9_REPAIRED_CANDIDATE_2026-12-12/app/build/reports/lint-results-debug.html\n            V9_REPAIRED_CANDIDATE_2026-12-12/app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt\n          if-no-files-found: ignore\n          retention-days: 7\n\n      - name: Package verified candidate source
+      - name: Upload lint reports for diagnosis
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: V9-LINT-REPORTS
+          path: |
+            V9_REPAIRED_CANDIDATE_2026-12-12/app/build/reports/lint-results-debug.html
+            V9_REPAIRED_CANDIDATE_2026-12-12/app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Stop release packaging when lint fails
+        if: steps.lint.outcome == 'failure'
+        run: exit 1
+
+      - name: Package verified candidate source
         run: |
           zip -qr V9_REPAIRED_CANDIDATE_2026-12-12.zip V9_REPAIRED_CANDIDATE_2026-12-12 -x "V9_REPAIRED_CANDIDATE_2026-12-12/.gradle/*" "V9_REPAIRED_CANDIDATE_2026-12-12/build/*" "V9_REPAIRED_CANDIDATE_2026-12-12/app/build/*"
 
@@ -101,6 +118,7 @@ jobs:
           git push origin HEAD:release/v9-repaired-candidate-2026-12-12
 
       - name: Upload debug APK artifact
+        if: steps.lint.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: V9-REPAIRED-CANDIDATE-DEBUG-APK
