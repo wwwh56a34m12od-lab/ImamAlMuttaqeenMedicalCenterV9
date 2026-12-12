@@ -26,6 +26,7 @@ import com.imam.muttaqeen.v9.feature.visits.VisitViewModel
 import com.imam.muttaqeen.v9.feature.diagnosis.DiagnosisScreen
 import com.imam.muttaqeen.v9.feature.reports.ReportsScreen
 import com.imam.muttaqeen.v9.feature.dictionary.DictionaryScreen
+import com.imam.muttaqeen.v9.feature.laboratory.LabScreen
 import kotlinx.coroutines.launch
 
 @Composable
@@ -137,8 +138,8 @@ fun AppNavHost(navController: NavHostController) {
             route = "lab_order?patientId={patientId}",
             arguments = listOf(navArgument("patientId") { type = NavType.LongType; defaultValue = -1L }),
         ) { entry ->
-            val id = entry.arguments?.getLong("patientId") ?: -1L
-            PendingFeatureScreen("طلب فحص مختبري للمريض رقم $id")
+            val id = entry.arguments?.getLong("patientId")?.takeIf { it > 0L }
+            LabScreen(onBack = { navController.popBackStack() }, initialPatientId = id)
         }
         composable(
             route = "radiology_order?patientId={patientId}",
@@ -170,8 +171,11 @@ fun AppNavHost(navController: NavHostController) {
         composable("reports") { ReportsScreen(onBack = { navController.popBackStack() }) }
         composable("dictionary") { DictionaryScreen(onBack = { navController.popBackStack() }) }
 
+        composable("laboratory") {
+            LabScreen(onBack = { navController.popBackStack() })
+        }
+
         listOf(
-            "laboratory" to "وحدة المختبر — واجهة التشغيل غير مكتملة بعد",
             "radiology" to "وحدة الأشعة — واجهة التشغيل غير مكتملة بعد",
             "pharmacy" to "وحدة الصيدلية — واجهة التشغيل غير مكتملة بعد",
             "vaccines" to "وحدة التطعيمات — واجهة التشغيل غير مكتملة بعد",
