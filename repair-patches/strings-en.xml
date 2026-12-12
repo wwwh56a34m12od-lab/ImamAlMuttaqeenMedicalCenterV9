@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Imam Al-Muttaqeen Medical Center V9</string>
+    <string name="app_name_en">Imam Al-Muttaqeen Medical Center V9</string>
+    <string name="ministry_health">Ministry of Health and Environment</string>
+    <string name="health_office_sanaa">Health and Environment Office - Sanaa Governorate</string>
+    <string name="health_office_district">Health and Environment Office - Bani Matar District</string>
+    <string name="center_name">Imam Al-Muttaqeen Medical Center</string>
+    <string name="center_name_en">IMAM AL-MUTTAQEEN MEDICAL CENTER</string>
+    <string name="center_address">Bani Matar - Al-Hadb - Al-Harf Village</string>
+    <string name="center_country">Republic of Yemen</string>
+    <string name="center_phone">Phone: 000000000</string>
+</resources>
