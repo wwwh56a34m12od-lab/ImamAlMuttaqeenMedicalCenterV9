@@ -10,7 +10,6 @@ import com.imam.muttaqeen.v9.core.navigation.AppNavHost
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        ServiceLocator.init(application as ImamMedicalApp)
         setContent {
             MaterialTheme {
                 val navController = rememberNavController()
