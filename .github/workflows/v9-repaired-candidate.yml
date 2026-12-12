@@ -1,0 +1,92 @@
+name: V9 Repaired Candidate — Build and Verify
+
+on:
+  push:
+    branches:
+      - release/v9-repaired-candidate-2026-12-12
+    paths-ignore:
+      - V9_REPAIRED_CANDIDATE_2026-12-12.zip
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout candidate branch
+        uses: actions/checkout@v4
+        with:
+          ref: release/v9-repaired-candidate-2026-12-12
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android 35 platform and build tools
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Extract original source and apply reviewed repair patches
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/v9-unpacked"
+          unzip -q ImamAlMuttaqeenMedicalCenterV9_FULL.zip.zip -d "$RUNNER_TEMP/v9-unpacked"
+          SETTINGS_FILE="$(find "$RUNNER_TEMP/v9-unpacked" -type f -name settings.gradle.kts -print -quit)"
+          test -n "$SETTINGS_FILE"
+          SOURCE_DIR="$(dirname "$SETTINGS_FILE")"
+          CANDIDATE_DIR="$GITHUB_WORKSPACE/V9_REPAIRED_CANDIDATE_2026-12-12"
+          cp -a "$SOURCE_DIR" "$CANDIDATE_DIR"
+          install -D repair-patches/MainActivity.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/MainActivity.kt"
+          install -D repair-patches/ImamMedicalApp.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/ImamMedicalApp.kt"
+          install -D repair-patches/NavHost.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/core/navigation/NavHost.kt"
+          cat > "$CANDIDATE_DIR/REPAIRED_CANDIDATE.md" <<'EOF'
+          # V9 REPAIRED CANDIDATE — NOT A VERIFIED RELEASE
+          Candidate identity: V9_REPAIRED_CANDIDATE_2026-12-12
+          Source archive: ImamAlMuttaqeenMedicalCenterV9_FULL.zip.zip
+          Original main branch and source archive remain unchanged.
+          This candidate is verified only after CI build, unit tests and lint all pass.
+          EOF
+
+      - name: Compile debug APK
+        working-directory: V9_REPAIRED_CANDIDATE_2026-12-12
+        run: gradle assembleDebug --no-daemon
+
+      - name: Run unit tests
+        working-directory: V9_REPAIRED_CANDIDATE_2026-12-12
+        run: gradle testDebugUnitTest --no-daemon
+
+      - name: Run Android lint
+        working-directory: V9_REPAIRED_CANDIDATE_2026-12-12
+        run: gradle lintDebug --no-daemon
+
+      - name: Package verified candidate source
+        run: |
+          zip -qr V9_REPAIRED_CANDIDATE_2026-12-12.zip V9_REPAIRED_CANDIDATE_2026-12-12
+
+      - name: Commit verified archive to candidate branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add V9_REPAIRED_CANDIDATE_2026-12-12.zip
+          git commit -m "build: publish verified V9 repaired candidate archive"
+          git push origin HEAD:release/v9-repaired-candidate-2026-12-12
+
+      - name: Upload debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: V9-REPAIRED-CANDIDATE-DEBUG-APK
+          path: V9_REPAIRED_CANDIDATE_2026-12-12/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
