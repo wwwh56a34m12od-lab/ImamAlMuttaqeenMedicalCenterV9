@@ -56,8 +56,8 @@ fun InventoryScreen(onBack: () -> Unit) {
                         }
                         .onFailure { message="تعذر تنفيذ التسوية: ${it.message ?: "خطأ غير معروف"}" }
                     busy=false
-                })
-            }
+                }
+            })
             message?.let { Text(it, color=MaterialTheme.colorScheme.primary) }
         }
     }
