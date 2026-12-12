@@ -1,30 +1,11 @@
 package com.imam.muttaqeen.v9.feature.laboratory
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -33,146 +14,167 @@ import com.imam.muttaqeen.v9.core.common.DateUtils
 import com.imam.muttaqeen.v9.core.designsystem.EmptyState
 import com.imam.muttaqeen.v9.core.designsystem.MedicalScaffold
 import com.imam.muttaqeen.v9.core.designsystem.SectionHeader
+import com.imam.muttaqeen.v9.data.local.entity.LabOrderItemEntity
+import com.imam.muttaqeen.v9.data.local.entity.LabResultEntity
+import com.imam.muttaqeen.v9.data.local.entity.LabTestEntity
 import kotlinx.coroutines.launch
 
-/** Functional offline laboratory order entry. Result entry/review is a separate unfinished workflow. */
-@Composable
-fun LabScreen(
-    onBack: () -> Unit,
-    initialPatientId: Long? = null,
-) {
-    val labRepository = ServiceLocator.repositories.labRepository
-    val patientRepository = ServiceLocator.repositories.patientRepository
-    val tests by labRepository.observeTests().collectAsState(initial = emptyList())
-    val patients by patientRepository.observeAllPatients().collectAsState(initial = emptyList())
-    val allOrders by labRepository.observeAllOrders().collectAsState(initial = emptyList())
-    val scope = rememberCoroutineScope()
+private data class LabItemDetails(val item: LabOrderItemEntity, val test: LabTestEntity, val result: LabResultEntity?)
 
-    var selectedPatientId by remember(initialPatientId) { mutableStateOf(initialPatientId) }
-    var selectedTestIds by remember { mutableStateOf(setOf<Long>()) }
-    var notes by remember { mutableStateOf("") }
+/** Offline lab requests, result entry, and explicit review. */
+@Composable
+fun LabScreen(onBack: () -> Unit, initialPatientId: Long? = null) {
+    val lab = ServiceLocator.repositories.labRepository
+    val patientsRepo = ServiceLocator.repositories.patientRepository
+    val tests by lab.observeTests().collectAsState(initial = emptyList())
+    val patients by patientsRepo.observeAllPatients().collectAsState(initial = emptyList())
+    val orders by lab.observeAllOrders().collectAsState(initial = emptyList())
+    val scope = rememberCoroutineScope()
+    var patientId by remember(initialPatientId) { mutableStateOf(initialPatientId) }
+    var checkedTests by remember { mutableStateOf(setOf<Long>()) }
+    var orderNotes by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
-    var saving by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var orderId by remember { mutableStateOf<Long?>(null) }
+    var details by remember { mutableStateOf<List<LabItemDetails>>(emptyList()) }
+    var itemId by remember { mutableStateOf<Long?>(null) }
+    var value by remember { mutableStateOf("") }
+    var resultNotes by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
-        runCatching { labRepository.ensureDefaultTests() }
-            .onFailure { message = "تعذر تجهيز قائمة الفحوص: ${it.message ?: "خطأ غير معروف"}" }
+        runCatching { lab.ensureDefaultTests() }.onFailure { message = "تعذر تجهيز الفحوص: ${it.message ?: "خطأ"}" }
     }
+    LaunchedEffect(orderId) {
+        val id = orderId
+        if (id == null) {
+            details = emptyList(); itemId = null
+        } else runCatching {
+            lab.getOrderItems(id).map { item ->
+                val test = lab.getTestById(item.testId) ?: error("تعريف الفحص غير موجود")
+                LabItemDetails(item, test, lab.getResultsForOrderItem(item.id).firstOrNull())
+            }
+        }.onSuccess { rows ->
+            details = rows
+            itemId = rows.firstOrNull { it.result == null }?.item?.id ?: rows.firstOrNull()?.item?.id
+            val r = rows.firstOrNull { it.item.id == itemId }?.result
+            value = r?.numericValue?.toString() ?: r?.textValue ?: r?.qualitativeValue.orEmpty()
+            resultNotes = r?.notes.orEmpty()
+        }.onFailure { message = "تعذر تحميل الطلب: ${it.message ?: "خطأ"}" }
+    }
+    val patient = patients.firstOrNull { it.id == patientId }
+    val selected = details.firstOrNull { it.item.id == itemId }
+    val patientOrders = if (patientId == null) emptyList() else orders.filter { it.patientId == patientId }
 
-    val selectedPatient = patients.firstOrNull { it.id == selectedPatientId }
-    val visibleOrders = if (selectedPatientId == null) allOrders
-        else allOrders.filter { it.patientId == selectedPatientId }
-
-    MedicalScaffold(title = "المختبر والفحوص", onBack = onBack) {
-        Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-            if (selectedPatientId == null) {
-                SectionHeader("اختر المريض لفتح طلب فحص")
-                if (patients.isEmpty()) {
-                    EmptyState("لا توجد ملفات مرضى. أضف مريضاً أولاً ثم أنشئ طلب الفحص.")
-                } else {
-                    LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(patients, key = { it.id }) { patient ->
-                            Card(modifier = Modifier.fillMaxWidth().clickable {
-                                selectedPatientId = patient.id
-                                selectedTestIds = emptySet()
-                                message = null
-                            }) {
-                                Column(Modifier.padding(12.dp)) {
-                                    Text(patient.fullName, style = MaterialTheme.typography.titleMedium)
-                                    Text("${patient.fileNumber} • ${patient.phone.orEmpty()}", style = MaterialTheme.typography.bodySmall)
+    MedicalScaffold(title = "المختبر ونتائج الفحوص", onBack = onBack) {
+        Column(Modifier.fillMaxSize().padding(16.dp)) {
+            if (patientId == null) {
+                SectionHeader("اختر المريض")
+                if (patients.isEmpty()) EmptyState("لا توجد ملفات مرضى. أضف مريضاً أولاً.")
+                else LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(patients, key = { it.id }) { p ->
+                        Card(Modifier.fillMaxWidth().clickable { patientId = p.id; orderId = null }) {
+                            Column(Modifier.padding(12.dp)) { Text(p.fullName, style = MaterialTheme.typography.titleMedium); Text(p.fileNumber) }
+                        }
+                    }
+                }
+            } else if (patient == null) EmptyState("ملف المريض المحدد غير موجود.")
+            else {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { Text(patient.fullName, style = MaterialTheme.typography.titleMedium); Text(patient.fileNumber) }
+                    TextButton(onClick = { patientId = null; orderId = null }) { Text("تغيير المريض") }
+                }
+                SectionHeader("طلب فحوص جديد")
+                LazyColumn(Modifier.weight(0.8f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    items(tests, key = { it.id }) { t ->
+                        Row(Modifier.fillMaxWidth().clickable { checkedTests = if (t.id in checkedTests) checkedTests - t.id else checkedTests + t.id }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(t.id in checkedTests, onCheckedChange = { checkedTests = if (it) checkedTests + t.id else checkedTests - t.id })
+                            Column { Text(t.nameAr); Text("${t.nameEn} • ${t.abbreviation.orEmpty()}", style = MaterialTheme.typography.bodySmall) }
+                        }
+                    }
+                }
+                OutlinedTextField(orderNotes, { orderNotes = it }, label = { Text("ملاحظات الطلب") }, modifier = Modifier.fillMaxWidth(), minLines = 1)
+                Button(enabled = checkedTests.isNotEmpty() && !busy, modifier = Modifier.fillMaxWidth(), onClick = {
+                    busy = true
+                    scope.launch {
+                        runCatching { lab.createOrder(patient.id, null, null, checkedTests.toList(), orderNotes.trim().ifBlank { null }) }
+                            .onSuccess { message = "تم إنشاء طلب المختبر رقم $it"; checkedTests = emptySet(); orderNotes = "" }
+                            .onFailure { message = "فشل حفظ الطلب: ${it.message ?: "خطأ"}" }
+                        busy = false
+                    }
+                }) { Text("حفظ الطلب (${checkedTests.size})") }
+                SectionHeader("طلبات المختبر السابقة")
+                if (patientOrders.isEmpty()) Text("لا توجد طلبات لهذا المريض.")
+                else LazyColumn(Modifier.weight(0.7f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    items(patientOrders, key = { it.id }) { o ->
+                        Card(Modifier.fillMaxWidth().clickable { orderId = o.id; message = null }) {
+                            Column(Modifier.padding(9.dp)) { Text(o.orderNumber, style = MaterialTheme.typography.titleSmall); Text("${DateUtils.formatDate(o.requestedAt)} • ${o.status}", style = MaterialTheme.typography.bodySmall) }
+                        }
+                    }
+                }
+                if (orderId != null) {
+                    SectionHeader("نتائج الطلب")
+                    details.forEach { d ->
+                        Card(Modifier.fillMaxWidth().padding(bottom = 4.dp).clickable {
+                            itemId = d.item.id
+                            value = d.result?.numericValue?.toString() ?: d.result?.textValue ?: d.result?.qualitativeValue.orEmpty()
+                            resultNotes = d.result?.notes.orEmpty()
+                        }) {
+                            Column(Modifier.padding(9.dp)) {
+                                Text(d.test.nameAr, style = MaterialTheme.typography.titleSmall)
+                                Text(when {
+                                    d.result == null -> "بانتظار إدخال النتيجة"
+                                    d.result.isReviewed -> "النتيجة: ${d.result.numericValue ?: d.result.textValue ?: d.result.qualitativeValue} • تمت المراجعة"
+                                    else -> "النتيجة: ${d.result.numericValue ?: d.result.textValue ?: d.result.qualitativeValue} • بانتظار المراجعة"
+                                }, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                    if (selected != null) {
+                        Text("الفحص المحدد: ${selected.test.nameAr}", style = MaterialTheme.typography.titleSmall)
+                        if (selected.result == null) {
+                            OutlinedTextField(value, { value = it }, label = { Text(if (selected.test.resultDisplayMode == "numeric") "النتيجة الرقمية ${selected.test.unit.orEmpty()}" else "النتيجة النصية") }, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(resultNotes, { resultNotes = it }, label = { Text("ملاحظات النتيجة") }, modifier = Modifier.fillMaxWidth())
+                            Button(enabled = value.isNotBlank() && !busy, modifier = Modifier.fillMaxWidth(), onClick = {
+                                val number = if (selected.test.resultDisplayMode == "numeric") value.trim().toDoubleOrNull() else null
+                                if (selected.test.resultDisplayMode == "numeric" && number == null) message = "أدخل قيمة رقمية صحيحة."
+                                else {
+                                    busy = true
+                                    scope.launch {
+                                        val r = LabResultEntity(
+                                            orderItemId = selected.item.id, testId = selected.test.id, numericValue = number,
+                                            textValue = if (selected.test.resultDisplayMode == "text") value.trim() else null,
+                                            qualitativeValue = if (selected.test.resultDisplayMode == "qualitative") value.trim() else null,
+                                            unit = selected.test.unit, notes = resultNotes.trim().ifBlank { null },
+                                        )
+                                        runCatching { lab.addResultIfAbsent(r) }.onSuccess { id ->
+                                            if (id == null) message = "توجد نتيجة سابقة؛ لم يتم استبدالها."
+                                            else {
+                                                details = details.map { d -> if (d.item.id == selected.item.id) d.copy(result = r.copy(id = id)) else d }
+                                                message = "حُفظت النتيجة وتنتظر المراجعة."; value = ""; resultNotes = ""
+                                                if (details.all { it.result != null }) lab.updateOrderStatus(orderId!!, "completed")
+                                            }
+                                        }.onFailure { message = "تعذر حفظ النتيجة: ${it.message ?: "خطأ"}" }
+                                        busy = false
+                                    }
                                 }
-                            }
-                        }
-                    }
-                }
-            } else if (selectedPatient == null) {
-                EmptyState("ملف المريض المحدد غير موجود.")
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(selectedPatient.fullName, style = MaterialTheme.typography.titleMedium)
-                        Text(selectedPatient.fileNumber, style = MaterialTheme.typography.bodySmall)
-                    }
-                    Button(onClick = {
-                        selectedPatientId = null
-                        selectedTestIds = emptySet()
-                    }) { Text("تغيير المريض") }
-                }
-                SectionHeader("الفحوص المتاحة")
-                if (tests.isEmpty()) {
-                    Text("لا توجد فحوص مسجلة في قاعدة البيانات.")
-                } else {
-                    LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        items(tests, key = { it.id }) { test ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth().clickable {
-                                    selectedTestIds = if (test.id in selectedTestIds) selectedTestIds - test.id else selectedTestIds + test.id
-                                }.padding(vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Checkbox(checked = test.id in selectedTestIds, onCheckedChange = { checked ->
-                                    selectedTestIds = if (checked) selectedTestIds + test.id else selectedTestIds - test.id
-                                })
-                                Column {
-                                    Text(test.nameAr, style = MaterialTheme.typography.bodyLarge)
-                                    Text("${test.nameEn} • ${test.abbreviation.orEmpty()}", style = MaterialTheme.typography.bodySmall)
+                            }) { Text("حفظ النتيجة") }
+                        } else if (!selected.result.isReviewed) {
+                            Text("لا تُعرض حدود مرجعية غير موثقة. راجع النتيجة وفق مرجع المختبر المعتمد.", style = MaterialTheme.typography.bodySmall)
+                            Button(enabled = !busy, modifier = Modifier.fillMaxWidth(), onClick = {
+                                busy = true
+                                scope.launch {
+                                    runCatching { lab.markResultReviewed(selected.result.id, null) }.onSuccess {
+                                        details = details.map { d -> if (d.item.id == selected.item.id) d.copy(result = selected.result.copy(isReviewed = true)) else d }
+                                        message = "تم تسجيل مراجعة النتيجة."
+                                        if (details.all { it.result?.isReviewed == true }) lab.updateOrderStatus(orderId!!, "reviewed")
+                                    }.onFailure { message = "تعذرت المراجعة: ${it.message ?: "خطأ"}" }
+                                    busy = false
                                 }
-                            }
-                        }
+                            }) { Text("اعتماد مراجعة النتيجة") }
+                        } else Text("تمت مراجعة هذه النتيجة واعتمادها.")
                     }
                 }
-                OutlinedTextField(
-                    value = notes,
-                    onValueChange = { notes = it },
-                    label = { Text("ملاحظات الطلب (اختياري)") },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 2,
-                )
-                Spacer(Modifier.height(8.dp))
-                Button(
-                    enabled = selectedTestIds.isNotEmpty() && !saving,
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = {
-                        val patientId = selectedPatientId ?: return@Button
-                        saving = true
-                        message = null
-                        scope.launch {
-                            runCatching {
-                                labRepository.createOrder(
-                                    patientId = patientId,
-                                    visitId = null,
-                                    requestedBy = null,
-                                    testIds = selectedTestIds.toList(),
-                                    notes = notes.trim().ifBlank { null },
-                                )
-                            }.onSuccess { orderId ->
-                                message = "تم حفظ طلب المختبر رقم $orderId"
-                                selectedTestIds = emptySet()
-                                notes = ""
-                            }.onFailure { error ->
-                                message = "فشل حفظ الطلب: ${error.message ?: "يرجى المحاولة"}"
-                            }
-                            saving = false
-                        }
-                    },
-                ) { Text(if (saving) "جارٍ الحفظ..." else "حفظ طلب الفحوص (${selectedTestIds.size})") }
-                message?.let { Text(it, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp)) }
-                SectionHeader("طلبات هذا المريض")
-                if (visibleOrders.isEmpty()) {
-                    Text("لا توجد طلبات مختبر سابقة لهذا المريض.", style = MaterialTheme.typography.bodySmall)
-                } else {
-                    LazyColumn(modifier = Modifier.weight(0.8f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(visibleOrders, key = { it.id }) { order ->
-                            Card(modifier = Modifier.fillMaxWidth()) {
-                                Column(Modifier.padding(10.dp)) {
-                                    Text(order.orderNumber, style = MaterialTheme.typography.titleSmall)
-                                    Text("${DateUtils.formatDate(order.requestedAt)} • ${order.status}", style = MaterialTheme.typography.bodySmall)
-                                    order.notes?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-                                }
-                            }
-                        }
-                    }
-                }
+                message?.let { Text(it, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 6.dp)) }
             }
         }
     }
