@@ -29,6 +29,7 @@ import com.imam.muttaqeen.v9.feature.dictionary.DictionaryScreen
 import com.imam.muttaqeen.v9.feature.laboratory.LabScreen
 import com.imam.muttaqeen.v9.feature.radiology.RadiologyScreen
 import com.imam.muttaqeen.v9.feature.pharmacy.PharmacyScreen
+import com.imam.muttaqeen.v9.feature.pharmacy.PrescriptionScreen
 import com.imam.muttaqeen.v9.feature.inventory.InventoryScreen
 import kotlinx.coroutines.launch
 
@@ -156,7 +157,8 @@ fun AppNavHost(navController: NavHostController) {
             arguments = listOf(navArgument("patientId") { type = NavType.LongType; defaultValue = -1L }),
         ) { entry ->
             val id = entry.arguments?.getLong("patientId") ?: -1L
-            PendingFeatureScreen("وصفة طبية للمريض رقم $id")
+            if (id > 0L) PrescriptionScreen(patientId = id, onBack = { navController.popBackStack() })
+            else PendingFeatureScreen("افتح ملف المريض أولاً لإنشاء وصفة مرتبطة به.")
         }
         composable(
             route = "maternity/{patientId}",
