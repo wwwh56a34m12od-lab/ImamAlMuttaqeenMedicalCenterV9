@@ -48,6 +48,7 @@ fun DiagnosisScreen(
     var originalText by remember { mutableStateOf("") }
     var originalLanguage by remember { mutableStateOf("ar") }
     var translation by remember { mutableStateOf<String?>(null) }
+    var translatedTermId by remember { mutableStateOf<Long?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
 
     MedicalScaffold(title = "التشخيص والترجمة الطبية", onBack = onBack) {
@@ -81,7 +82,7 @@ fun DiagnosisScreen(
                             onClick = {
                                 originalLanguage = lang
                                 translation = null
-                        translatedTermId = null
+                                translatedTermId = null
                             },
                         )
                         Text(label)
@@ -146,12 +147,14 @@ fun DiagnosisScreen(
                                 originalText = cleanText,
                                 originalLanguage = originalLanguage,
                                 translation = translation,
+                                approvedTermId = translatedTermId,
                                 isApproved = false,
                             )
                         )
                         message = "تم حفظ التشخيص"
                         originalText = ""
                         translation = null
+                        translatedTermId = null
                     }
                 },
             )
