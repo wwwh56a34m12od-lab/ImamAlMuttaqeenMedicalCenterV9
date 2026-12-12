@@ -98,7 +98,18 @@ interface PharmacyDao {
         if (getDispensedQuantity(prescriptionItemId) + quantity > item.quantity + 0.000001) return false
         val batch = getBatchById(batchId) ?: return false
         if (batch.medicineId != item.medicineId) return false
+        val inventory = getInventoryForMedicine(item.medicineId) ?: return false
+        if (inventory.availableQuantity + 0.000001 < quantity || inventory.totalQuantity + 0.000001 < quantity) return false
         if (decrementBatchStock(batchId, item.medicineId, quantity, now) != 1) return false
+        check(updateInventoryForMedicine(item.medicineId, inventory.totalQuantity - quantity, inventory.availableQuantity - quantity, now) == 1)
+        insertInventoryMovement(InventoryMovementEntity(
+            medicineId = item.medicineId,
+            movementType = "sale",
+            quantity = -quantity,
+            referenceId = prescription.id,
+            timestamp = now,
+            notes = "Prescription #${prescription.id} dispensed",
+        ))
         insertDispensing(DispensingRecordEntity(prescriptionItemId=prescriptionItemId, batchId=batchId, quantity=quantity, dispensedBy=dispensedBy, dispensedAt=now))
         insertMovement(MedicineMovementEntity(medicineId=item.medicineId, batchId=batchId, movementType="dispense", quantity=quantity, referenceId=prescription.id, timestamp=now, notes="Prescription #${prescription.id}"))
         if (getUndispensedItemCount(prescription.id) == 0) markPrescriptionDispensed(prescription.id)
