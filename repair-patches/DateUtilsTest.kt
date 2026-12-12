@@ -20,7 +20,7 @@ class DateUtilsTest {
         assertEquals("2-5 سنوات", category(LocalDate.of(2024, 12, 11)))
         assertEquals("2-5 سنوات", category(LocalDate.of(2021, 1, 12)))
         assertEquals("6-14 سنة", category(LocalDate.of(2020, 12, 12)))
-        assertEquals("6-14 سنة", category(LocalDate.of(2011, 1, 12)))
+        assertEquals("15-45 سنة", category(LocalDate.of(2011, 1, 12)))
         assertEquals("15-45 سنة", category(LocalDate.of(2011, 12, 12)))
         assertEquals("15-45 سنة", category(LocalDate.of(1981, 12, 12)))
         assertEquals("أكبر من 45 سنة", category(LocalDate.of(1980, 12, 12)))
