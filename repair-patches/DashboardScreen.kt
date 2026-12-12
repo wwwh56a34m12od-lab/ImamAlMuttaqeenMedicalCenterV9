@@ -54,7 +54,7 @@ fun DashboardScreen(
 
     val primaryMenu = listOf(
         MenuItem("المرضى", "إدارة الملفات الطبية", Icons.Default.Group, "patients"),
-        MenuItem("الزيارات", "تسجيل الزيارات الطبية", Icons.Default.Assignment, "visits/0"),
+        MenuItem("الزيارات", "اختر المريض ثم افتح سجل زياراته", Icons.Default.Assignment, "patients"),
         MenuItem("القاموس الطبي", "بحث وترجمة المصطلحات", Icons.Default.Description, "dictionary"),
         MenuItem("المختبر", "الفحوص والنتائج", Icons.Default.Science, "laboratory"),
         MenuItem("الأشعة والسونار", "الفحوص الإشعاعية", Icons.Default.LocalHospital, "radiology"),
