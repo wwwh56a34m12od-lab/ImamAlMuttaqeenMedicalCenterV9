@@ -31,6 +31,9 @@ import com.imam.muttaqeen.v9.feature.radiology.RadiologyScreen
 import com.imam.muttaqeen.v9.feature.pharmacy.PharmacyScreen
 import com.imam.muttaqeen.v9.feature.pharmacy.PrescriptionScreen
 import com.imam.muttaqeen.v9.feature.inventory.InventoryScreen
+import com.imam.muttaqeen.v9.feature.maternity.MaternityScreen
+import com.imam.muttaqeen.v9.feature.vaccines.VaccinesScreen
+import com.imam.muttaqeen.v9.feature.nutrition.NutritionScreen
 import kotlinx.coroutines.launch
 
 @Composable
@@ -164,13 +167,21 @@ fun AppNavHost(navController: NavHostController) {
             route = "maternity/{patientId}",
             arguments = listOf(navArgument("patientId") { type = NavType.LongType }),
         ) { entry ->
-            PendingFeatureScreen("ملف الأمومة للمريضة رقم ${entry.arguments?.getLong("patientId")}")
+            MaternityScreen(patientId = entry.arguments?.getLong("patientId") ?: return@composable, onBack = { navController.popBackStack() })
         }
         composable(
             route = "vaccines/{patientId}",
             arguments = listOf(navArgument("patientId") { type = NavType.LongType }),
         ) { entry ->
-            PendingFeatureScreen("التطعيمات للمريض رقم ${entry.arguments?.getLong("patientId")}")
+            VaccinesScreen(patientId = entry.arguments?.getLong("patientId") ?: return@composable, onBack = { navController.popBackStack() })
+        }
+
+        composable(
+            route = "nutrition/{patientId}",
+            arguments = listOf(navArgument("patientId") { type = NavType.LongType }),
+        ) { entry ->
+            val patientId = entry.arguments?.getLong("patientId") ?: return@composable
+            NutritionScreen(patientId = patientId, onBack = { navController.popBackStack() })
         }
 
         composable("reports") { ReportsScreen(onBack = { navController.popBackStack() }) }
@@ -187,8 +198,6 @@ fun AppNavHost(navController: NavHostController) {
         composable("inventory") { InventoryScreen(onBack = { navController.popBackStack() }) }
 
         listOf(
-            "vaccines" to "وحدة التطعيمات — واجهة التشغيل غير مكتملة بعد",
-            "nutrition" to "وحدة التغذية — واجهة التشغيل غير مكتملة بعد",
             "accounting" to "وحدة الحسابات — واجهة التشغيل غير مكتملة بعد",
             "settings" to "الإعدادات — واجهة التشغيل غير مكتملة بعد",
             "employees" to "الموظفون — واجهة التشغيل غير مكتملة بعد",
