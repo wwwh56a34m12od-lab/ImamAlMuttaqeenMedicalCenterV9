@@ -24,6 +24,7 @@ import com.imam.muttaqeen.v9.feature.visits.VisitFormScreen
 import com.imam.muttaqeen.v9.feature.visits.VisitListScreen
 import com.imam.muttaqeen.v9.feature.visits.VisitViewModel
 import com.imam.muttaqeen.v9.feature.diagnosis.DiagnosisScreen
+import com.imam.muttaqeen.v9.feature.reports.ReportsScreen
 import kotlinx.coroutines.launch
 
 @Composable
@@ -164,6 +165,8 @@ fun AppNavHost(navController: NavHostController) {
         ) { entry ->
             PendingFeatureScreen("التطعيمات للمريض رقم ${entry.arguments?.getLong("patientId")}")
         }
+
+        composable("reports") { ReportsScreen(onBack = { navController.popBackStack() }) }
 
         listOf(
             "laboratory" to "وحدة المختبر — واجهة التشغيل غير مكتملة بعد",
