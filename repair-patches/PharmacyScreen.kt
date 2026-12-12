@@ -63,8 +63,8 @@ fun PharmacyScreen(onBack: () -> Unit) {
                         .onSuccess { code=""; ar=""; en=""; strength=""; form=""; message="تم حفظ الدواء." }
                         .onFailure { message="تعذر حفظ الدواء: ${it.message ?: "تحقق من الرمز"}" }
                     busy = false
-                })
-            }
+                }
+            })
             selected?.let { med ->
                 Text("دفعات الدواء: ${med.nameAr}", style = MaterialTheme.typography.titleMedium)
                 val validStock = batches.filter { it.expiryDate == null || it.expiryDate > System.currentTimeMillis() }.sumOf { it.quantity }
@@ -88,8 +88,8 @@ fun PharmacyScreen(onBack: () -> Unit) {
                             batches = repo.getBatches(med.id); batchNo=""; quantity=""; expiry=""; message="تم استلام الدفعة وتحديث رصيد المخزون وسجل الحركة."
                         }.onFailure { message="تعذر استلام الدفعة: ${it.message ?: "راجع البيانات"}" }
                         busy = false
-                    })
-                }
+                    }
+                })
             }
             message?.let { Text(it, color=MaterialTheme.colorScheme.primary) }
             Text("تنبيه: هذه الوحدة تنفذ تسجيل الأدوية والدفعات. واجهة الوصفات وصرفها للمريض ما زالت تحتاج استكمالاً مستقلاً.", style=MaterialTheme.typography.bodySmall)
