@@ -29,4 +29,8 @@ class PharmacyRepository(private val dao: PharmacyDao) {
     suspend fun getMovements(medicineId: Long) = dao.getMovements(medicineId)
     suspend fun dispensePrescriptionItem(prescriptionItemId: Long, batchId: Long, quantity: Double, dispensedBy: Long? = null): Boolean =
         dao.dispensePrescriptionItem(prescriptionItemId, batchId, quantity, dispensedBy, System.currentTimeMillis())
+
+    suspend fun getDispensedQuantity(prescriptionItemId: Long): Double = dao.getDispensedQuantity(prescriptionItemId)
+    suspend fun dispensePrescriptionItemFromValidBatches(prescriptionItemId: Long, dispensedBy: Long? = null): Boolean =
+        dao.dispensePrescriptionItemFromValidBatches(prescriptionItemId, dispensedBy, System.currentTimeMillis())
 }
