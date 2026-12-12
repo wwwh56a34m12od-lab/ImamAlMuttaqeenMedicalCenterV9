@@ -28,6 +28,8 @@ import com.imam.muttaqeen.v9.feature.reports.ReportsScreen
 import com.imam.muttaqeen.v9.feature.dictionary.DictionaryScreen
 import com.imam.muttaqeen.v9.feature.laboratory.LabScreen
 import com.imam.muttaqeen.v9.feature.radiology.RadiologyScreen
+import com.imam.muttaqeen.v9.feature.pharmacy.PharmacyScreen
+import com.imam.muttaqeen.v9.feature.inventory.InventoryScreen
 import kotlinx.coroutines.launch
 
 @Composable
@@ -179,12 +181,12 @@ fun AppNavHost(navController: NavHostController) {
         composable("radiology") {
             RadiologyScreen(onBack = { navController.popBackStack() })
         }
+        composable("pharmacy") { PharmacyScreen(onBack = { navController.popBackStack() }) }
+        composable("inventory") { InventoryScreen(onBack = { navController.popBackStack() }) }
 
         listOf(
-            "pharmacy" to "وحدة الصيدلية — واجهة التشغيل غير مكتملة بعد",
             "vaccines" to "وحدة التطعيمات — واجهة التشغيل غير مكتملة بعد",
             "nutrition" to "وحدة التغذية — واجهة التشغيل غير مكتملة بعد",
-            "inventory" to "وحدة المخزون — واجهة التشغيل غير مكتملة بعد",
             "accounting" to "وحدة الحسابات — واجهة التشغيل غير مكتملة بعد",
             "settings" to "الإعدادات — واجهة التشغيل غير مكتملة بعد",
             "employees" to "الموظفون — واجهة التشغيل غير مكتملة بعد",
