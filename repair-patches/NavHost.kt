@@ -34,6 +34,7 @@ import com.imam.muttaqeen.v9.feature.inventory.InventoryScreen
 import com.imam.muttaqeen.v9.feature.maternity.MaternityScreen
 import com.imam.muttaqeen.v9.feature.vaccines.VaccinesScreen
 import com.imam.muttaqeen.v9.feature.nutrition.NutritionScreen
+import com.imam.muttaqeen.v9.feature.employees.EmployeeScreen
 import kotlinx.coroutines.launch
 
 @Composable
@@ -184,6 +185,8 @@ fun AppNavHost(navController: NavHostController) {
             NutritionScreen(patientId = patientId, onBack = { navController.popBackStack() })
         }
 
+        composable("employees") { EmployeeScreen(onBack = { navController.popBackStack() }) }
+
         composable("reports") { ReportsScreen(onBack = { navController.popBackStack() }) }
         composable("dictionary") { DictionaryScreen(onBack = { navController.popBackStack() }) }
 
@@ -200,7 +203,6 @@ fun AppNavHost(navController: NavHostController) {
         listOf(
             "accounting" to "وحدة الحسابات — واجهة التشغيل غير مكتملة بعد",
             "settings" to "الإعدادات — واجهة التشغيل غير مكتملة بعد",
-            "employees" to "الموظفون — واجهة التشغيل غير مكتملة بعد",
             "users" to "المستخدمون — واجهة التشغيل غير مكتملة بعد",
         ).forEach { (route, label) ->
             composable(route) { PendingFeatureScreen(label) }
