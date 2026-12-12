@@ -37,7 +37,7 @@ fun EmployeeScreen(onBack:()->Unit){
    OutlinedTextField(notes,{notes=it},label={Text("ملاحظات")},modifier=Modifier.fillMaxWidth())
    Button(enabled=!busy&&code.isNotBlank()&&name.isNotBlank(),onClick={scope.launch{busy=true;runCatching{repo.addEmployee(EmployeeEntity(employeeCode=code.trim(),fullName=name.trim(),jobTitle=job.ifBlank{null},phone=phone.ifBlank{null},salary=salary.toDoubleOrNull(),notes=notes.ifBlank{null}))}.onSuccess{message="تم تسجيل الموظف رقم $it";code="";name="";job="";phone="";salary="";notes=""}.onFailure{message="تعذر الحفظ؛ تحقق من عدم تكرار الرقم الوظيفي. ${it.message}"};busy=false}},modifier=Modifier.fillMaxWidth()){Text("حفظ الموظف")}
    HorizontalDivider();Text("سجل الموظفين",style=MaterialTheme.typography.titleLarge)
-   employees.forEach{e->Card(Modifier.fillMaxWidth(),onClick={selected=e.id}){Column(Modifier.padding(12.dp)){Text("${e.fullName}${if(selected==e.id)" • محدد" else ""}",style=MaterialTheme.typography.titleMedium);Text("الرقم: ${e.employeeCode} — ${e.jobTitle.orEmpty()}");Text("الهاتف: ${e.phone.orEmpty()} — الراتب الأساسي: ${e.salary?: "غير محدد"}")}}}
+   employees.forEach{e->Card(onClick={selected=e.id}, modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){Text("${e.fullName}${if(selected==e.id)" • محدد" else ""}",style=MaterialTheme.typography.titleMedium);Text("الرقم: ${e.employeeCode} — ${e.jobTitle.orEmpty()}");Text("الهاتف: ${e.phone.orEmpty()} — الراتب الأساسي: ${e.salary?: "غير محدد"}")}}}
    selected?.let{id->
     HorizontalDivider();Text("عمليات الموظف #$id",style=MaterialTheme.typography.titleLarge)
     OutlinedTextField(payment,{payment=it},label={Text("مبلغ المستحق / المدفوع")},modifier=Modifier.fillMaxWidth())
