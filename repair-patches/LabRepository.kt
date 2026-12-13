@@ -11,7 +11,6 @@ import java.util.UUID
 
 class LabRepository(private val dao: LabDao) {
     suspend fun ensureDefaultTests() {
-        if (dao.countTests() > 0) return
         val defaults = listOf(
             LabTestEntity(code="CRP", nameAr="بروتين سي التفاعلي", nameEn="C-Reactive Protein", abbreviation="CRP", sampleType="serum", unit="mg/L", resultDisplayMode="numeric"),
             LabTestEntity(code="ASO", nameAr="مضاد الستربتولايسين O", nameEn="Anti-Streptolysin O", abbreviation="ASO", sampleType="serum", unit="IU/mL", resultDisplayMode="numeric"),
@@ -20,7 +19,10 @@ class LabRepository(private val dao: LabDao) {
             LabTestEntity(code="HCG", nameAr="هرمون الحمل", nameEn="Human Chorionic Gonadotropin", abbreviation="HCG", sampleType="serum", unit="mIU/mL", resultDisplayMode="numeric"),
             LabTestEntity(code="CALCIUM", nameAr="الكالسيوم", nameEn="Calcium", abbreviation="Ca", sampleType="serum", unit="mg/dL", resultDisplayMode="numeric"),
         )
-        defaults.forEach { dao.insertTest(it) }
+        // Seed each code independently so partially populated databases receive missing tests.
+        defaults.forEach { test ->
+            if (dao.getTestByCode(test.code) == null) dao.insertTest(test)
+        }
     }
     fun observeTests(): Flow<List<LabTestEntity>> = dao.observeTests()
     suspend fun getTestById(id: Long): LabTestEntity? = dao.getTestById(id)
