@@ -32,6 +32,8 @@ interface LabDao {
     fun observeTests(): Flow<List<LabTestEntity>>
     @Query("SELECT * FROM lab_tests WHERE id = :id")
     suspend fun getTestById(id: Long): LabTestEntity?
+    @Query("SELECT * FROM lab_tests WHERE code = :code LIMIT 1")
+    suspend fun getTestByCode(code: String): LabTestEntity?
     @Query("SELECT * FROM lab_orders WHERE patientId = :patientId ORDER BY requestedAt DESC")
     fun observeOrdersForPatient(patientId: Long): Flow<List<LabOrderEntity>>
     @Query("SELECT * FROM lab_orders ORDER BY requestedAt DESC")
