@@ -38,17 +38,35 @@ class LoginViewModel(private val sessionManager: SessionManager) : ViewModel() {
         }
         _uiState.value = state.copy(isLoading = true, error = null)
         viewModelScope.launch {
-            when (val result = ServiceLocator.repositories.userRepository.login(state.username, state.password)) {
-                is AuthResult.Success -> {
-                    if (result.user.mustChangePassword) {
-                        _uiState.value = _uiState.value.copy(isLoading = false, mustChangePassword = true,
-                            pendingUserId = result.user.id, password = "", newPassword = "", confirmPassword = "", error = null)
-                    } else {
-                        sessionManager.saveSession(result.session.token, result.user.id, result.user.username)
-                        _uiState.value = _uiState.value.copy(isLoading = false, isLoggedIn = true, error = null)
+            try {
+                // Prevent a fast login tap from racing the asynchronous Room seed.
+                ServiceLocator.app.awaitReady()
+                when (val result = ServiceLocator.repositories.userRepository.login(state.username, state.password)) {
+                    is AuthResult.Success -> {
+                        if (result.user.mustChangePassword) {
+                            _uiState.value = _uiState.value.copy(
+                                isLoading = false,
+                                mustChangePassword = true,
+                                pendingUserId = result.user.id,
+                                password = "",
+                                newPassword = "",
+                                confirmPassword = "",
+                                error = null,
+                            )
+                        } else {
+                            sessionManager.saveSession(result.session.token, result.user.id, result.user.username)
+                            _uiState.value = _uiState.value.copy(isLoading = false, isLoggedIn = true, error = null)
+                        }
+                    }
+                    is AuthResult.Failure -> {
+                        _uiState.value = _uiState.value.copy(isLoading = false, error = result.message)
                     }
                 }
-                is AuthResult.Failure -> _uiState.value = _uiState.value.copy(isLoading = false, error = result.message)
+            } catch (failure: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    isLoading = false,
+                    error = "تعذرت تهيئة قاعدة البيانات والبيانات الأساسية. أعد فتح التطبيق، وإذا تكررت المشكلة أرسل تقرير التشخيص للدعم.",
+                )
             }
         }
     }
@@ -64,6 +82,7 @@ class LoginViewModel(private val sessionManager: SessionManager) : ViewModel() {
         _uiState.value = state.copy(isLoading = true, error = null)
         viewModelScope.launch {
             runCatching {
+                ServiceLocator.app.awaitReady()
                 ServiceLocator.repositories.userRepository.changePassword(userId, state.newPassword)
                 ServiceLocator.repositories.userRepository.login(state.username, state.newPassword)
             }.onSuccess { result ->
@@ -79,7 +98,8 @@ class LoginViewModel(private val sessionManager: SessionManager) : ViewModel() {
                         mustChangePassword = false, pendingUserId = null)
                 }
             }.onFailure {
-                _uiState.value = _uiState.value.copy(isLoading = false, error = "تعذر حفظ كلمة المرور. حاول مرة أخرى.")
+                _uiState.value = _uiState.value.copy(isLoading = false,
+                    error = "تعذر حفظ كلمة المرور أو تهيئة قاعدة البيانات. حاول مرة أخرى.")
             }
         }
     }
