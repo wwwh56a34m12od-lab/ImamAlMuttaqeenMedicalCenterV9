@@ -76,3 +76,33 @@
 - إدراج فحوص المختبر لا يثبت اكتمال شاشة الطلبات والنتائج والمرفقات والطباعة.
 - القاموس المبدئي محدود وليس قاموساً طبياً واسعاً موثقاً.
 - المزامنة والطباعة والشعار واختبار الهاتف لا تزال بحاجة إلى تنفيذ/تحقق مستقل.
+
+
+---
+
+## نتيجة التحقق — GitHub Actions تشغيل 127 (13 ديسمبر 2026)
+
+- Run ID: `49114924115`.
+- النتيجة النهائية: `success`.
+- Commit الذي اختُبر: `5f5a4a3652ee69a2d08174947690fc067bd1734c`.
+- تجميع `assembleDebug`: BUILD SUCCESSFUL.
+- اختبارات `testDebugUnitTest`: BUILD SUCCESSFUL؛ سجل Gradle لا يعرض في الملخص المقتطف عدد حالات الاختبار، لذلك لا أسجل رقماً غير مثبت.
+- `lintDebug`: BUILD SUCCESSFUL.
+- تقرير Lint النصي: 0 errors, 72 warnings.
+- أرشيف المصدر المرشح: artifact `16676617399`، SHA-256: `6061a97e87b5afaa3ff1b34e9fd4434faf199bbe8cde1f402e56568ff8adff3e`.
+- أرشيف APK: artifact `16676427972`، SHA-256 للأرشيف: `445ad8cad4a1e1415e31d64228a43ba35eb075ea201acf76bf8b56ebd762ff17`.
+- APK المستخرج: `app-debug.apk`، الحجم 20,524,327 بايت، SHA-256: `8351b28da4274e639671ed771105bd399f5edb50818536a37d0ba09ac44043a8`.
+- التحقق المحلي من أرشيفات APK والمصدر وLint: ZIP integrity test passed.
+- إعدادات التطبيق في المصدر: applicationId وnamespace = `com.imam.muttaqeen.v9`، minSdk 24، targetSdk 35، versionName 9.0.0.
+- تحذيرات Lint المؤكدة تشمل صلاحية WRITE_EXTERNAL_STORAGE القديمة، عدم معالجة Selected Photos Access في Android 14+، RedundantLabel، وإصدارات AGP ومكتبات أقدم من المتاح.
+- لم يتم اختبار تثبيت التطبيق وتشغيله على هاتف Android فعلي، ولم يتم إجراء اختبار واجهات/Room end-to-end على جهاز. لذلك لا تعني نتيجة Actions نجاح التشغيل السريري أو اكتمال جميع الوحدات.
+
+### مخرجات تنزيل من التشغيل 127
+- `ImamAlMuttaqeenMedicalCenterV9_RUN127_DEBUG.apk`
+- `ImamAlMuttaqeenMedicalCenterV9_RUN127_SOURCE.zip`
+- `ImamAlMuttaqeenMedicalCenterV9_RUN127_LINT_REPORTS.zip`
+
+### الخطوة التالية
+- تحليل 72 تحذير Lint وتصنيف ما يؤثر في الوصول للصور/الطباعة/التخزين.
+- مراجعة اختبارات Room والـ DAO وتغطية الشاشات والبيانات الأولية.
+- اختبار تثبيت وتشغيل APK على جهاز Android حقيقي؛ هذه الخطوة لم تُنفذ بعد.
