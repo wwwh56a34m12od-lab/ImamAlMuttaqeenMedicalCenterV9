@@ -60,7 +60,8 @@ class AppContainer(context: Context) {
     private suspend fun seedStarterMedicalDictionary() {
         val dao = database.medicalDictionaryDao()
         val version = "v9-starter-1"
-        if (dao.getLatestDictionaryVersion() == version) return
+        // Continue checking terms even when the version log exists; a prior interrupted seed may be partial.
+        val versionAlreadyRecorded = dao.getLatestDictionaryVersion() == version
 
         val sourceName = "قاموس المصطلحات الطبية الأساسي - V9"
         val sourceId = dao.getSources().firstOrNull { it.name == sourceName }?.id
@@ -153,12 +154,14 @@ class AppContainer(context: Context) {
                 added++
             }
         }
-        dao.insertUpdateLog(
-            DictionaryUpdateLogEntity(
-                version = version,
-                sourceId = sourceId,
-                termsAdded = added,
+        if (added > 0 || !versionAlreadyRecorded) {
+            dao.insertUpdateLog(
+                DictionaryUpdateLogEntity(
+                    version = version,
+                    sourceId = sourceId,
+                    termsAdded = added,
+                )
             )
-        )
+        }
     }
 }
