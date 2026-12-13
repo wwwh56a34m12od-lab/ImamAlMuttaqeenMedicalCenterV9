@@ -48,6 +48,8 @@ class AppContainer(context: Context) {
             userDao.insertUserRole(UserRoleEntity(userId, adminRoleId))
         }
         seedStarterMedicalDictionary()
+        // Seed lab catalog during startup; the operation is idempotent by test code.
+        repositories.labRepository.ensureDefaultTests()
     }
 
     /**
