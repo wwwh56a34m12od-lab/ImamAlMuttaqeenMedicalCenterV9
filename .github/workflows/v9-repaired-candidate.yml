@@ -90,6 +90,7 @@ jobs:
           install -D repair-patches/EmployeeScreen.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/feature/employees/EmployeeScreen.kt"
           install -D repair-patches/AccountingDao.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/data/local/dao/AccountingDao.kt"
           install -D repair-patches/AccountingRepository.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/data/repository/AccountingRepository.kt"
+          install -D repair-patches/AccountingViewModel.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/feature/accounting/AccountingViewModel.kt"
           install -D repair-patches/AccountingScreen.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/feature/accounting/AccountingScreen.kt"
           install -D repair-patches/UserManagementScreen.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/feature/users/UserManagementScreen.kt"
           install -D repair-patches/SettingsScreen.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/feature/settings/SettingsScreen.kt"
