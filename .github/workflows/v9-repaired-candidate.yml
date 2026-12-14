@@ -105,6 +105,7 @@ jobs:
           install -D repair-patches/data_extraction_rules.xml "$CANDIDATE_DIR/app/src/main/res/xml/data_extraction_rules.xml"
           install -D repair-patches/DateUtilsTest.kt "$CANDIDATE_DIR/app/src/test/java/com/imam/muttaqeen/v9/core/common/DateUtilsTest.kt"
           install -D repair-patches/AccountingRoomTest.kt "$CANDIDATE_DIR/app/src/test/java/com/imam/muttaqeen/v9/data/accounting/AccountingRoomTest.kt"
+          echo "Installed Room-backed accounting integration tests."
           install -D repair-patches/libs.versions.toml "$CANDIDATE_DIR/gradle/libs.versions.toml"
           cat > "$CANDIDATE_DIR/REPAIRED_CANDIDATE.md" <<'EOF'
           # V9 REPAIRED CANDIDATE — NOT A VERIFIED RELEASE
