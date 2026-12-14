@@ -16,25 +16,35 @@ class AppContainer(context: Context) {
 
     suspend fun seedDefaults() {
         val userDao = database.userDao()
-        if (userDao.countUsers() == 0) {
-            val adminRoleId = userDao.insertRole(
+        // Repair only the missing administrator account. Never reset an existing
+        // admin password and never gate administrator creation on the total user count.
+        val adminRoleId = userDao.getRoles()
+            .firstOrNull { it.name.equals("ADMIN", ignoreCase = true) }
+            ?.id
+            ?: userDao.insertRole(
                 RoleEntity(name = "ADMIN", description = "مدير النظام", isSystem = true)
             )
-            val permissionCodes = listOf(
-                "dashboard.view", "patients.view", "patients.create", "patients.edit", "patients.delete",
-                "visits.view", "visits.create", "diagnosis.view", "diagnosis.create",
-                "dictionary.view", "dictionary.edit", "lab.view", "lab.create", "lab.review",
-                "radiology.view", "radiology.create", "pharmacy.view", "pharmacy.create",
-                "inventory.view", "inventory.create", "accounting.view", "accounting.create",
-                "reports.view", "employees.view", "users.manage", "settings.view", "backup.manage",
-                "maternity.view", "maternity.create", "vaccines.view", "nutrition.view", "sync.manage",
-            )
-            permissionCodes.forEach { code ->
-                val permId = userDao.insertPermission(
+
+        val permissionCodes = listOf(
+            "dashboard.view", "patients.view", "patients.create", "patients.edit", "patients.delete",
+            "visits.view", "visits.create", "diagnosis.view", "diagnosis.create",
+            "dictionary.view", "dictionary.edit", "lab.view", "lab.create", "lab.review",
+            "radiology.view", "radiology.create", "pharmacy.view", "pharmacy.create",
+            "inventory.view", "inventory.create", "accounting.view", "accounting.create",
+            "reports.view", "employees.view", "users.manage", "settings.view", "backup.manage",
+            "maternity.view", "maternity.create", "vaccines.view", "nutrition.view", "sync.manage",
+        )
+        val existingPermissions = userDao.getPermissions().associateBy { it.code }
+        permissionCodes.forEach { code ->
+            val permissionId = existingPermissions[code]?.id
+                ?: userDao.insertPermission(
                     PermissionEntity(code = code, nameAr = code, nameEn = code)
                 )
-                userDao.insertRolePermission(RolePermissionEntity(adminRoleId, permId))
-            }
+            userDao.insertRolePermission(RolePermissionEntity(adminRoleId, permissionId))
+        }
+
+        val admin = userDao.getUserByUsername("admin")
+        if (admin == null) {
             val adminUser = UserEntity(
                 uuid = UUID.randomUUID().toString(),
                 username = "admin",
@@ -46,6 +56,10 @@ class AppContainer(context: Context) {
             )
             val userId = userDao.insertUser(adminUser)
             userDao.insertUserRole(UserRoleEntity(userId, adminRoleId))
+        } else {
+            // Preserve the existing credentials and account status; just ensure the
+            // administrator role association exists for permission checks.
+            userDao.insertUserRole(UserRoleEntity(admin.id, adminRoleId))
         }
         seedStarterMedicalDictionary()
         // Seed lab catalog during startup; the operation is idempotent by test code.
