@@ -5,6 +5,7 @@ import com.imam.muttaqeen.v9.data.local.entity.LabOrderEntity
 import com.imam.muttaqeen.v9.data.local.entity.LabReferenceRangeEntity
 import com.imam.muttaqeen.v9.data.local.entity.LabResultAttachmentEntity
 import com.imam.muttaqeen.v9.data.local.entity.LabResultEntity
+import com.imam.muttaqeen.v9.data.local.entity.LabResultParameterEntity
 import com.imam.muttaqeen.v9.data.local.entity.LabTestEntity
 import kotlinx.coroutines.flow.Flow
 import java.util.UUID
@@ -36,6 +37,8 @@ class LabRepository(private val dao: LabDao) {
     suspend fun getOrderItems(orderId: Long) = dao.getOrderItems(orderId)
     suspend fun addResult(result: LabResultEntity): Long = dao.insertResult(result)
     suspend fun addResultIfAbsent(result: LabResultEntity): Long? = dao.insertResultIfAbsent(result)
+    suspend fun addResultParameter(parameter: LabResultParameterEntity): Long = dao.insertResultParameter(parameter)
+    suspend fun getResultParameters(resultId: Long): List<LabResultParameterEntity> = dao.getResultParameters(resultId)
     suspend fun getResultsForOrderItem(orderItemId: Long) = dao.getResultsForOrderItem(orderItemId)
     suspend fun getReferenceRanges(testId: Long): List<LabReferenceRangeEntity> = dao.getReferenceRanges(testId)
     suspend fun addReferenceRange(range: LabReferenceRangeEntity): Long = dao.insertReferenceRange(range)
