@@ -88,10 +88,12 @@ class AccountingRoomTest {
     }
 
     @Test
-    fun expenseAboveAvailableBalance_isRejectedAndRollsBackAllRows() = runBlocking {
-        val accountId = repository.addAccount(
-            CashAccountEntity(name = "الصندوق", type = "cash", openingBalance = 40.0),
-        )
+    fun expenseAboveAvailableBalance_isRejectedAndRollsBackAllRows() {
+        val accountId = runBlocking {
+            repository.addAccount(
+                CashAccountEntity(name = "الصندوق", type = "cash", openingBalance = 40.0),
+            )
+        }
 
         assertThrows(IllegalArgumentException::class.java) {
             runBlocking {
@@ -106,9 +108,11 @@ class AccountingRoomTest {
             }
         }
 
-        assertEquals(0, database.accountingDao().observeExpenses().first().size)
-        assertEquals(0, repository.getAccountTransactions(accountId).size)
-        assertEquals(40.0, repository.getAccountBalance(accountId), 0.0)
+        runBlocking {
+            assertEquals(0, database.accountingDao().observeExpenses().first().size)
+            assertEquals(0, repository.getAccountTransactions(accountId).size)
+            assertEquals(40.0, repository.getAccountBalance(accountId), 0.0)
+        }
     }
 
     @Test
