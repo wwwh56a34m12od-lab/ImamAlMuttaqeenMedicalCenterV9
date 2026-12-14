@@ -119,6 +119,12 @@ interface AccountingDao {
     suspend fun recordExpense(expense: ExpenseEntity): Long {
         require(expense.amount.isFinite() && expense.amount > 0.0) { "قيمة المصروف يجب أن تكون أكبر من صفر" }
         require(expense.category.isNotBlank()) { "تصنيف المصروف مطلوب" }
+        expense.accountId?.let { accountId ->
+            val availableBalance = getAccountBalance(accountId)
+            require(availableBalance + 0.000001 >= expense.amount) {
+                "رصيد الحساب غير كافٍ لتسجيل هذا المصروف"
+            }
+        }
         val expenseId = insertExpense(expense)
         expense.accountId?.let { accountId ->
             insertTransaction(AccountTransactionEntity(
