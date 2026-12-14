@@ -8,6 +8,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.imam.muttaqeen.v9.ServiceLocator
 import com.imam.muttaqeen.v9.core.designsystem.MedicalScaffold
 import com.imam.muttaqeen.v9.data.local.entity.CashAccountEntity
@@ -21,7 +22,9 @@ import java.util.Locale
 fun AccountingScreen(onBack: () -> Unit) {
     val repositories = ServiceLocator.repositories
     val repository = repositories.accountingRepository
-    val viewModel = remember(repository) { AccountingViewModel(repository) }
+    val viewModel: AccountingViewModel = viewModel(
+        factory = remember(repository) { AccountingViewModelFactory(repository) },
+    )
     val uiState by viewModel.uiState.collectAsState()
     val patients by repositories.patientRepository.observeAllPatients().collectAsState(initial = emptyList())
     val invoices by viewModel.invoices.collectAsState()
