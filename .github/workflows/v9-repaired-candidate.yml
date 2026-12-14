@@ -53,6 +53,15 @@ jobs:
           SETTINGS_FILE="$(find "$RUNNER_TEMP/v9-unpacked" -type f -name settings.gradle.kts -print -quit)"
           test -n "$SETTINGS_FILE"
           SOURCE_DIR="$(dirname "$SETTINGS_FILE")"
+          DB_NAMES="$(grep -RhoE '"[A-Za-z0-9_.-]+\.db"' "$SOURCE_DIR/app/src/main" 2>/dev/null | tr -d '"' | sort -u || true)"
+          DB_COUNT="$(printf '%s\n' "$DB_NAMES" | sed '/^$/d' | wc -l | tr -d ' ')"
+          if [ "$DB_COUNT" -ne 1 ]; then
+            echo "ERROR: Expected exactly one original Room database filename, found $DB_COUNT. Refusing to replace AppDatabase until this is reviewed."
+            printf '%s\n' "$DB_NAMES"
+            exit 1
+          fi
+          ORIGINAL_DB_NAME="$(printf '%s\n' "$DB_NAMES" | head -n 1)"
+          echo "Preserving original Room database filename: $ORIGINAL_DB_NAME"
           CANDIDATE_DIR="$GITHUB_WORKSPACE/V9_REPAIRED_CANDIDATE_2026-12-12"
           cp -a "$SOURCE_DIR" "$CANDIDATE_DIR"
           install -D repair-patches/MainActivity.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/MainActivity.kt"
@@ -61,6 +70,8 @@ jobs:
           install -D repair-patches/ImamMedicalApp.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/ImamMedicalApp.kt"
           install -D repair-patches/AppContainer.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/data/local/AppContainer.kt"
           install -D repair-patches/AppDatabase.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/data/local/AppDatabase.kt"
+          sed -i "s/const val DATABASE_NAME = \"imam_v9.db\"/const val DATABASE_NAME = \"$ORIGINAL_DB_NAME\"/" "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/data/local/AppDatabase.kt"
+          grep -q "const val DATABASE_NAME = \"$ORIGINAL_DB_NAME\"" "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/data/local/AppDatabase.kt"
           install -D repair-patches/RoomMigrations.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/data/local/RoomMigrations.kt"
           install -D repair-patches/ClinicalWorkflowEntities.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/data/local/entity/ClinicalWorkflowEntities.kt"
           install -D repair-patches/ClinicalWorkflowDao.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/data/local/dao/ClinicalWorkflowDao.kt"
