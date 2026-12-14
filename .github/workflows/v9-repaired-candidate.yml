@@ -4,12 +4,13 @@ on:
   push:
     branches:
       - release/v9-repaired-candidate-2026-12-12
+      - repair/v9-2026-12-14-room-v2-buildfix
     paths-ignore:
       - V9_REPAIRED_CANDIDATE_2026-12-12.zip
   workflow_dispatch:
 
 concurrency:
-  group: v9-repaired-candidate-verification
+  group: v9-repaired-candidate-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -22,7 +23,7 @@ jobs:
       - name: Checkout candidate branch
         uses: actions/checkout@v4
         with:
-          ref: release/v9-repaired-candidate-2026-12-12
+          ref: ${{ github.ref_name }}
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -59,6 +60,10 @@ jobs:
           install -D repair-patches/LoginViewModel.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/feature/authentication/LoginViewModel.kt"
           install -D repair-patches/ImamMedicalApp.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/ImamMedicalApp.kt"
           install -D repair-patches/AppContainer.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/data/local/AppContainer.kt"
+          install -D repair-patches/AppDatabase.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/data/local/AppDatabase.kt"
+          install -D repair-patches/RoomMigrations.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/data/local/RoomMigrations.kt"
+          install -D repair-patches/ClinicalWorkflowEntities.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/data/local/entity/ClinicalWorkflowEntities.kt"
+          install -D repair-patches/ClinicalWorkflowDao.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/data/local/dao/ClinicalWorkflowDao.kt"
           install -D repair-patches/NavHost.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/core/navigation/NavHost.kt"
           install -D repair-patches/DashboardScreen.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/feature/dashboard/DashboardScreen.kt"
           install -D repair-patches/ReportsScreen.kt "$CANDIDATE_DIR/app/src/main/java/com/imam/muttaqeen/v9/feature/reports/ReportsScreen.kt"
@@ -150,7 +155,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add V9_REPAIRED_CANDIDATE_2026-12-12.zip
           git commit -m "build: publish verified V9 repaired candidate archive"
-          git push origin HEAD:release/v9-repaired-candidate-2026-12-12
+          git push origin "HEAD:${GITHUB_REF_NAME}"
 
       - name: Upload extracted candidate source for engineering review
         uses: actions/upload-artifact@v4
