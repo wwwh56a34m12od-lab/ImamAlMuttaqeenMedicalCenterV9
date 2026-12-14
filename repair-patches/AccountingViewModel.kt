@@ -1,13 +1,13 @@
 package com.imam.muttaqeen.v9.feature.accounting
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.imam.muttaqeen.v9.data.local.entity.AccountTransactionEntity
 import com.imam.muttaqeen.v9.data.local.entity.CashAccountEntity
 import com.imam.muttaqeen.v9.data.local.entity.ExpenseEntity
 import com.imam.muttaqeen.v9.data.local.entity.InvoiceItemEntity
 import com.imam.muttaqeen.v9.data.local.entity.PatientInvoiceEntity
-import com.imam.muttaqeen.v9.data.local.entity.ExpenseEntity as AccountingExpenseEntity
 import com.imam.muttaqeen.v9.data.repository.AccountingRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -101,10 +101,22 @@ class AccountingViewModel(
         accountId?.let { loadTransactions(it) }
     }
 
-    suspend fun addExpense(expense: AccountingExpenseEntity): Long {
+    suspend fun addExpense(expense: ExpenseEntity): Long {
         val id = repository.addExpense(expense)
         refreshAccounts()
         expense.accountId?.let { loadTransactions(it) }
         return id
+    }
+}
+
+class AccountingViewModelFactory(
+    private val repository: AccountingRepository,
+) : ViewModelProvider.Factory {
+    override fun <T : ViewModel> create(modelClass: Class<T>): T {
+        if (!modelClass.isAssignableFrom(AccountingViewModel::class.java)) {
+            throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
+        }
+        @Suppress("UNCHECKED_CAST")
+        return AccountingViewModel(repository) as T
     }
 }
