@@ -13,20 +13,21 @@ import com.imam.muttaqeen.v9.core.designsystem.MedicalScaffold
 import com.imam.muttaqeen.v9.data.local.entity.CashAccountEntity
 import com.imam.muttaqeen.v9.data.local.entity.ExpenseEntity
 import com.imam.muttaqeen.v9.data.local.entity.InvoiceItemEntity
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.util.Locale
 
 @Composable
 fun AccountingScreen(onBack: () -> Unit) {
     val repositories = ServiceLocator.repositories
-    val repo = repositories.accountingRepository
+    val repository = repositories.accountingRepository
+    val viewModel = remember(repository) { AccountingViewModel(repository) }
+    val uiState by viewModel.uiState.collectAsState()
     val patients by repositories.patientRepository.observeAllPatients().collectAsState(initial = emptyList())
-    val invoices by repo.observeAllInvoices().collectAsState(initial = emptyList())
-    val expenses by repo.observeExpenses().collectAsState(initial = emptyList())
+    val invoices by viewModel.invoices.collectAsState()
+    val expenses by viewModel.expenses.collectAsState()
     val scope = rememberCoroutineScope()
 
-    var accounts by remember { mutableStateOf(emptyList<CashAccountEntity>()) }
-    var balances by remember { mutableStateOf(emptyMap<Long, Double>()) }
     var accountName by remember { mutableStateOf("") }
     var accountType by remember { mutableStateOf("cash") }
     var openingBalance by remember { mutableStateOf("0") }
@@ -45,20 +46,55 @@ fun AccountingScreen(onBack: () -> Unit) {
     var status by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
 
-    suspend fun refreshAccounts() {
-        accounts = repo.getAccounts()
-        balances = accounts.associate { it.id to repo.getAccountBalance(it.id) }
-        if (selectedAccountId !in accounts.map { it.id }) selectedAccountId = accounts.firstOrNull()?.id
+    val accounts = uiState.accounts
+    val balances = uiState.balances
+    val selectedAccount = accounts.firstOrNull { it.id == selectedAccountId }
+    val collectedTotal = invoices.sumOf { it.paidAmount }
+    val expensesTotal = expenses.sumOf { it.amount }
+
+    LaunchedEffect(Unit) {
+        viewModel.refreshAccounts()
     }
-    LaunchedEffect(Unit) { refreshAccounts() }
+    LaunchedEffect(accounts) {
+        if (selectedAccountId == null || accounts.none { it.id == selectedAccountId }) {
+            selectedAccountId = accounts.firstOrNull()?.id
+        }
+    }
+    LaunchedEffect(selectedAccountId) {
+        selectedAccountId?.let { viewModel.loadTransactions(it) }
+    }
 
     MedicalScaffold(title = "الحسابات والصندوق", onBack = onBack) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            Text("ملخص الحسابات", style = MaterialTheme.typography.titleLarge)
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("المقبوضات: ${money(collectedTotal)}")
+                    Text("المصروفات: ${money(expensesTotal)}")
+                    Text(
+                        "الصافي النقدي: ${money(collectedTotal - expensesTotal)}",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = if (collectedTotal - expensesTotal >= 0.0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+            if (uiState.isLoading) {
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+            uiState.errorMessage?.let { message ->
+                Text(message, color = MaterialTheme.colorScheme.error)
+                TextButton(onClick = { scope.launch { viewModel.refreshAccounts() } }) {
+                    Text("إعادة تحميل الحسابات")
+                }
+            }
+
             Text("الصناديق والحسابات", style = MaterialTheme.typography.titleLarge)
-            if (accounts.isEmpty()) Text("لا توجد حسابات نقدية بعد. أنشئ حساباً قبل تسجيل المقبوضات والمصروفات.")
+            if (accounts.isEmpty() && !uiState.isLoading) {
+                Text("لا توجد حسابات نقدية بعد. أنشئ حساباً قبل تسجيل المقبوضات والمصروفات.")
+            }
             accounts.forEach { account ->
                 Card(
                     modifier = Modifier.fillMaxWidth().clickable { selectedAccountId = account.id },
@@ -89,12 +125,23 @@ fun AccountingScreen(onBack: () -> Unit) {
                 onClick = {
                     scope.launch {
                         busy = true
-                        runCatching {
-                            repo.addAccount(CashAccountEntity(name = accountName.trim(), type = accountType, openingBalance = openingBalance.toDouble()))
-                            refreshAccounts()
-                        }.onSuccess { status = "تم إنشاء الحساب وتسجيل رصيده الافتتاحي." }
-                            .onFailure { status = "تعذر إنشاء الحساب: ${it.message}" }
-                        busy = false
+                        try {
+                            viewModel.addAccount(
+                                CashAccountEntity(
+                                    name = accountName.trim(),
+                                    type = accountType,
+                                    openingBalance = openingBalance.toDouble(),
+                                )
+                            )
+                            accountName = ""
+                            status = "تم إنشاء الحساب وتسجيل رصيده الافتتاحي."
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (error: Exception) {
+                            status = "تعذر إنشاء الحساب: ${error.message}"
+                        } finally {
+                            busy = false
+                        }
                     }
                 },
             ) { Text("حفظ الحساب") }
@@ -131,20 +178,36 @@ fun AccountingScreen(onBack: () -> Unit) {
                 onClick = {
                     scope.launch {
                         busy = true
-                        runCatching {
-                            repo.createInvoice(
-                                patientId = selectedPatientId!!,
+                        try {
+                            val patientId = selectedPatientId ?: error("اختر المريض أولاً")
+                            val invoiceId = viewModel.createInvoice(
+                                patientId = patientId,
                                 visitId = null,
-                                items = listOf(InvoiceItemEntity(invoiceId = 0, description = description.trim(), quantity = qty!!, unitPrice = price!!, totalPrice = subtotal)),
+                                items = listOf(
+                                    InvoiceItemEntity(
+                                        invoiceId = 0,
+                                        description = description.trim(),
+                                        quantity = qty ?: error("الكمية غير صالحة"),
+                                        unitPrice = price ?: error("السعر غير صالح"),
+                                        totalPrice = subtotal,
+                                    )
+                                ),
                                 discount = discount.toDouble(),
                                 notes = null,
                             )
-                        }.onSuccess { id ->
-                            selectedInvoiceId = id
-                            status = "تم إنشاء الفاتورة رقم $id. اخترها أدناه لتسجيل السداد."
-                            description = ""; quantity = "1"; unitPrice = ""; discount = "0"
-                        }.onFailure { status = "تعذر إنشاء الفاتورة: ${it.message}" }
-                        busy = false
+                            selectedInvoiceId = invoiceId
+                            status = "تم إنشاء الفاتورة رقم $invoiceId. اخترها أدناه لتسجيل السداد."
+                            description = ""
+                            quantity = "1"
+                            unitPrice = ""
+                            discount = "0"
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (error: Exception) {
+                            status = "تعذر إنشاء الفاتورة: ${error.message}"
+                        } finally {
+                            busy = false
+                        }
                     }
                 },
             ) { Text("إنشاء الفاتورة") }
@@ -181,12 +244,25 @@ fun AccountingScreen(onBack: () -> Unit) {
                         onClick = {
                             scope.launch {
                                 busy = true
-                                runCatching {
-                                    repo.recordPayment(id, selectedAccountId, paymentAmount.toDouble(), "cash", null)
-                                    refreshAccounts()
-                                }.onSuccess { paymentAmount = ""; status = "تم تسجيل السداد وتحديث رصيد الحساب والرصيد المتبقي." }
-                                    .onFailure { status = "رفض تسجيل السداد: ${it.message}" }
-                                busy = false
+                                try {
+                                    val account = accounts.firstOrNull { it.id == selectedAccountId }
+                                        ?: error("اختر حساب القبض")
+                                    val method = when (account.type) {
+                                        "bank" -> "bank_transfer"
+                                        "wallet" -> "wallet"
+                                        "mobile" -> "mobile"
+                                        else -> "cash"
+                                    }
+                                    viewModel.recordPayment(id, account.id, paymentAmount.toDouble(), method, null)
+                                    paymentAmount = ""
+                                    status = "تم تسجيل السداد وتحديث رصيد الحساب والرصيد المتبقي."
+                                } catch (error: CancellationException) {
+                                    throw error
+                                } catch (error: Exception) {
+                                    status = "رفض تسجيل السداد: ${error.message}"
+                                } finally {
+                                    busy = false
+                                }
                             }
                         },
                     ) { Text("تسجيل السداد") }
@@ -209,19 +285,27 @@ fun AccountingScreen(onBack: () -> Unit) {
                 onClick = {
                     scope.launch {
                         busy = true
-                        runCatching {
-                            repo.addExpense(ExpenseEntity(
-                                category = expenseCategory.trim(),
-                                description = expenseDescription.trim().ifBlank { null },
-                                amount = expenseAmount.toDouble(),
-                                accountId = selectedAccountId,
-                            ))
-                            refreshAccounts()
-                        }.onSuccess {
-                            expenseCategory = ""; expenseDescription = ""; expenseAmount = ""
+                        try {
+                            val accountId = selectedAccountId ?: error("اختر حساب الصرف")
+                            viewModel.addExpense(
+                                ExpenseEntity(
+                                    category = expenseCategory.trim(),
+                                    description = expenseDescription.trim().ifBlank { null },
+                                    amount = expenseAmount.toDouble(),
+                                    accountId = accountId,
+                                )
+                            )
+                            expenseCategory = ""
+                            expenseDescription = ""
+                            expenseAmount = ""
                             status = "تم تسجيل المصروف وتسجيل حركة الخصم في الحساب."
-                        }.onFailure { status = "تعذر تسجيل المصروف: ${it.message}" }
-                        busy = false
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (error: Exception) {
+                            status = "تعذر تسجيل المصروف: ${error.message}"
+                        } finally {
+                            busy = false
+                        }
                     }
                 },
             ) { Text("حفظ المصروف") }
@@ -229,6 +313,16 @@ fun AccountingScreen(onBack: () -> Unit) {
             Text("آخر المصروفات", style = MaterialTheme.typography.titleMedium)
             expenses.take(20).forEach { expense ->
                 Text("${expense.category} — ${expense.description.orEmpty()} — ${money(expense.amount)}")
+            }
+
+            Text("حركات الحساب المحدد", style = MaterialTheme.typography.titleMedium)
+            if (uiState.transactions.isEmpty()) {
+                Text("لا توجد حركات مسجلة لهذا الحساب.")
+            } else {
+                uiState.transactions.take(15).forEach { transaction ->
+                    val direction = if (transaction.type == "credit") "وارد" else "صادر"
+                    Text("$direction — ${transaction.category} — ${money(transaction.amount)} — ${transaction.description.orEmpty()}")
+                }
             }
             status?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
             Text(
