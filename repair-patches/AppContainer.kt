@@ -2,6 +2,7 @@ package com.imam.muttaqeen.v9.data.local
 
 import android.content.Context
 import androidx.room.Room
+import com.imam.muttaqeen.v9.data.local.RoomMigrations
 import com.imam.muttaqeen.v9.core.security.PasswordHasher
 import com.imam.muttaqeen.v9.data.local.entity.*
 import com.imam.muttaqeen.v9.data.repository.RepositoryFactory
@@ -10,7 +11,7 @@ import java.util.UUID
 class AppContainer(context: Context) {
     val database: AppDatabase = Room.databaseBuilder(
         context.applicationContext, AppDatabase::class.java, AppDatabase.DATABASE_NAME
-    ).build()
+    ).addMigrations(RoomMigrations.MIGRATION_1_2).build()
 
     val repositories: RepositoryFactory = RepositoryFactory(database)
 
