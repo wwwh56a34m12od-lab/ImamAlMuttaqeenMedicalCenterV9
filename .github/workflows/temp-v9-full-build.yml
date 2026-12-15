@@ -36,7 +36,7 @@ jobs:
           archive = pathlib.Path("ImamAlMuttaqeenMedicalCenterV9_FULL.zip.zip")
           raw = archive.read_bytes()
           expected = "7f662923592cf30fffbd3a233cee5d85b426dfe4"
-          actual = hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\\0" + raw).hexdigest()
+actual = hashlib.sha1(b"blob " + str(len(raw)).encode() + bytes([0]) + raw).hexdigest()
           if actual != expected:
               raise SystemExit(f"Archive blob mismatch: expected={expected} actual={actual}")
           with zipfile.ZipFile(archive) as z:
