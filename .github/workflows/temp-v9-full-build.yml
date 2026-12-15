@@ -9,6 +9,7 @@ on:
       - "app/src/main/java/com/imam/muttaqeen/v9/data/local/dao/ReportDao.kt"
       - "app/src/main/java/com/imam/muttaqeen/v9/data/local/TypeConverters.kt"
       - "app/src/main/java/com/imam/muttaqeen/v9/ImamMedicalApp.kt"
+      - "app/src/main/java/**"
       - ".github/workflows/temp-v9-full-build.yml"
       - "ImamAlMuttaqeenMedicalCenterV9_FULL.zip.zip"
       - "repair-patches/**"
