@@ -47,10 +47,44 @@ jobs:
                   print(f"Extracted {name} ({items[0].file_size} bytes)")
           print("Extraction complete: exactly two actual source files.")
           PY
+      - name: Inspect archive paths and extract PatientDao, VisitDao, and ServiceLocator
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p out/daos_locator
+          unzip -l ImamAlMuttaqeenMedicalCenterV9_FULL.zip.zip > out/daos_locator/zip_manifest.txt
+          grep -iE "patientdao|visitdao|servicelocator" out/daos_locator/zip_manifest.txt > out/daos_locator/matched_paths.txt || true
+          python3 - <<'PY'
+          import fnmatch, hashlib, os, pathlib, zipfile
+          archive = "ImamAlMuttaqeenMedicalCenterV9_FULL.zip.zip"
+          out = pathlib.Path("out/daos_locator")
+          patterns = ["*PatientDao*.kt", "*VisitDao*.kt", "*ServiceLocator*.kt"]
+          extracted = []
+          with zipfile.ZipFile(archive) as zf:
+              for info in zf.infolist():
+                  if info.is_dir():
+                      continue
+                  base = os.path.basename(info.filename)
+                  if any(fnmatch.fnmatch(base.lower(), p.lower()) for p in patterns):
+                      # Preserve each source path to avoid overwriting same-named files.
+                      rel = pathlib.PurePosixPath(info.filename)
+                      target = out / rel
+                      target.parent.mkdir(parents=True, exist_ok=True)
+                      data = zf.read(info)
+                      target.write_bytes(data)
+                      extracted.append((info.filename, str(target), hashlib.sha256(data).hexdigest()))
+                      print("Extracted:", info.filename, "->", target)
+          with (out / "extracted_files_sha256.txt").open("w", encoding="utf-8") as f:
+              for source, target, digest in extracted:
+                  f.write(f"{digest}  {target}  [archive: {source}]\\n")
+          if not extracted:
+              print("No matching Kotlin source files found in the archive.")
+          print(f"Matched Kotlin source files: {len(extracted)}")
+          PY
       - name: Publish short-lived review artifact
         uses: actions/upload-artifact@v4
         with:
           name: v9-room-v1-actual-source-files
-          path: room-v1-extracted/
+          path: |\n            room-v1-extracted/\n            out/daos_locator/
           if-no-files-found: error
           retention-days: 1
