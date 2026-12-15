@@ -74,7 +74,7 @@ jobs:
               flags=re.M,
           )
           if "import com.imam.muttaqeen.v9.data.local.dao.PharmacyDao" not in text:
-              text = text.replace("import com.imam.muttaqeen.v9.data.local.dao.LabDao", "import com.imam.muttaqeen.v9.data.local.dao.LabDao\\nimport com.imam.muttaqeen.v9.data.local.dao.PharmacyDao")
+              text = text.replace("import com.imam.muttaqeen.v9.data.local.dao.LabDao", "import com.imam.muttaqeen.v9.data.local.dao.LabDao\nimport com.imam.muttaqeen.v9.data.local.dao.PharmacyDao")
           if "abstract fun pharmacyDao()" not in text:
               text = re.sub(r"\\n}\\s*$", "\\n    abstract fun pharmacyDao(): PharmacyDao\\n}\\n", text)
           if any(f"abstract fun {name}()" not in text for name in keep):
