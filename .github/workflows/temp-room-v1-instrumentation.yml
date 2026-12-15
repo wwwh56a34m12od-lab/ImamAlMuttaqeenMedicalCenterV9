@@ -59,7 +59,7 @@ jobs:
           text = db.read_text()
           keep = {"userDao", "patientDao", "visitDao", "labDao"}
           text = re.sub(
-              r"^\\s*abstract fun (\\w+)\\(\\): [^\\n]+\\n",
+              r"^\s*abstract fun (\w+)\(\): [^\n]+\n",
               lambda m: m.group(0) if m.group(1) in keep else "",
               text,
               flags=re.M,
@@ -70,7 +70,7 @@ jobs:
           converters = base / "TypeConverters.kt"
           text = converters.read_text()
           text = re.sub(
-              r"\\s*@TypeConverter\\s+fun fromTimestamp\\(value: Long\\?\\): Long\\? = value\\s+@TypeConverter\\s+fun toTimestamp\\(value: Long\\?\\): Long\\? = value\\s*",
+              r"\s*@TypeConverter\s+fun fromTimestamp\(value: Long\?\): Long\? = value\s+@TypeConverter\s+fun toTimestamp\(value: Long\?\): Long\? = value\s*",
               "\\n",
               text,
           )
