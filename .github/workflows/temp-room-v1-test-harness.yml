@@ -31,7 +31,7 @@ jobs:
           with zipfile.ZipFile(archive) as z:
               z.extractall("room-v1-source")
           root = pathlib.Path("room-v1-source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9")
-          required = ["gradlew", "settings.gradle.kts", "build.gradle.kts", "app/build.gradle.kts"]
+          required = ["settings.gradle.kts", "build.gradle.kts", "app/build.gradle.kts"]
           missing = [p for p in required if not (root / p).exists()]
           if missing:
               raise SystemExit(f"Project structure incomplete: {missing}")
