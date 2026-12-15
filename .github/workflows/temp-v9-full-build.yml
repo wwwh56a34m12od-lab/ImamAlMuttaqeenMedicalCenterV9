@@ -1,0 +1,134 @@
+name: Temporary V9 full application build and unit tests
+
+on:
+  push:
+    branches:
+      - temp/v9-room-v1-extract-2026-12-15
+    paths:
+      - "app/src/main/java/com/imam/muttaqeen/v9/data/local/dao/MaternityDao.kt"
+      - "app/src/main/java/com/imam/muttaqeen/v9/data/local/dao/ReportDao.kt"
+      - "app/src/main/java/com/imam/muttaqeen/v9/data/local/TypeConverters.kt"
+      - "app/src/main/java/com/imam/muttaqeen/v9/ImamMedicalApp.kt"
+      - ".github/workflows/temp-v9-full-build.yml"
+      - "ImamAlMuttaqeenMedicalCenterV9_FULL.zip.zip"
+      - "repair-patches/**"
+
+permissions:
+  contents: read
+
+jobs:
+  full-app-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout temporary branch only
+        uses: actions/checkout@v4
+        with:
+          ref: temp/v9-room-v1-extract-2026-12-15
+          persist-credentials: false
+
+      - name: Verify and extract exact archived V9 source
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, pathlib, zipfile
+          archive = pathlib.Path("ImamAlMuttaqeenMedicalCenterV9_FULL.zip.zip")
+          raw = archive.read_bytes()
+          expected = "7f662923592cf30fffbd3a233cee5d85b426dfe4"
+          actual = hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\\0" + raw).hexdigest()
+          if actual != expected:
+              raise SystemExit(f"Archive blob mismatch: expected={expected} actual={actual}")
+          with zipfile.ZipFile(archive) as z:
+              z.extractall("source")
+          print(f"V9_ARCHIVE_GIT_BLOB_SHA1={actual}")
+          PY
+
+      - name: Overlay the four reviewed source files at their real app paths
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROJECT="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9"
+          test -f "$PROJECT/settings.gradle.kts"
+          for path in \
+            app/src/main/java/com/imam/muttaqeen/v9/data/local/dao/MaternityDao.kt \
+            app/src/main/java/com/imam/muttaqeen/v9/data/local/dao/ReportDao.kt \
+            app/src/main/java/com/imam/muttaqeen/v9/data/local/TypeConverters.kt \
+            app/src/main/java/com/imam/muttaqeen/v9/ImamMedicalApp.kt; do
+              test -s "$path"
+              install -D "$path" "$PROJECT/$path"
+              echo "OVERLAY_APPLIED=$path"
+          done
+          grep -q 'import com.imam.muttaqeen.v9.data.local.AppDatabase' "$PROJECT/app/src/main/java/com/imam/muttaqeen/v9/ImamMedicalApp.kt"
+          grep -q 'ServiceLocator.init(this)' "$PROJECT/app/src/main/java/com/imam/muttaqeen/v9/ImamMedicalApp.kt"
+          grep -q 'get() = PasswordHasher$' "$PROJECT/app/src/main/java/com/imam/muttaqeen/v9/ImamMedicalApp.kt"
+          ! grep -q 'fun fromTimestamp(value: Long?)' "$PROJECT/app/src/main/java/com/imam/muttaqeen/v9/data/local/TypeConverters.kt"
+          grep -q 'INNER JOIN visits ON visits.id = pregnancy_visits.visitId' "$PROJECT/app/src/main/java/com/imam/muttaqeen/v9/data/local/dao/MaternityDao.kt"
+          grep -q 'FROM delivery_records WHERE deliveryDate' "$PROJECT/app/src/main/java/com/imam/muttaqeen/v9/data/local/dao/ReportDao.kt"
+          echo "PATCH_SOURCE_ASSERTIONS=PASS"
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
+
+      - name: Set up Gradle 8.11.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Cache Android and Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: v9-full-build-${{ runner.os }}-${{ hashFiles('source/**/gradle/libs.versions.toml', 'source/**/build.gradle.kts', 'source/**/settings.gradle.kts') }}
+          restore-keys: |
+            v9-full-build-${{ runner.os }}-
+
+      - name: Build complete APK and compile/run unit tests
+        id: gradle-build
+        working-directory: source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9
+        shell: bash
+        run: |
+          set -uo pipefail
+          gradle :app:assembleDebug :app:testDebugUnitTest --no-daemon --stacktrace --continue 2>&1 | tee "$GITHUB_WORKSPACE/full-build.log"
+          result=${PIPESTATUS[0]}
+          echo "GRADLE_EXIT_CODE=$result" | tee -a "$GITHUB_WORKSPACE/full-build.log"
+          exit "$result"
+
+      - name: Capture build evidence
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          PROJECT="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9"
+          mkdir -p build-evidence
+          cp full-build.log build-evidence/ 2>/dev/null
+          find "$PROJECT/app/build/reports" "$PROJECT/app/build/test-results" "$PROJECT/app/build/outputs/apk" -type f -print 2>/dev/null | while read -r f; do
+            rel="${f#$PROJECT/}"
+            mkdir -p "build-evidence/$(dirname "$rel")"
+            cp "$f" "build-evidence/$rel"
+          done
+          {
+            echo "branch=temp/v9-room-v1-extract-2026-12-15"
+            echo "baseline=25967ca824acc662182e43fb9547c5fb67350615"
+            echo "archive_blob=7f662923592cf30fffbd3a233cee5d85b426dfe4"
+            echo "build_command=gradle :app:assembleDebug :app:testDebugUnitTest --no-daemon --stacktrace --continue"
+          } > build-evidence/BUILD_CONTEXT.txt
+
+      - name: Upload complete build logs, reports, test results, and APK if produced
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v9-full-app-build-evidence
+          path: build-evidence/
+          if-no-files-found: warn
+          retention-days: 14
