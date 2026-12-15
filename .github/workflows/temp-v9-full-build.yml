@@ -167,9 +167,9 @@ jobs:
           from pathlib import Path
           p = Path("/tmp/apply-phase-a.sh")
           s = p.read_text(encoding="utf-8")
-          s = s.replace("    tree.write(path,encoding='utf-8',xml_declaration=True)", "    ET.indent(tree, space='    ')\\n    tree.write(path,encoding='utf-8',xml_declaration=True)")
-          needle = '        assertTrue(enDoc.getElementsByTagName("string").let { nodes -> (0 until nodes.length).any { nodes.item(it).attributes.getNamedItem("name")?.nodeValue == "health_office_sanaa" } })\\n'
-          extra = '        val arOffice = (0 until arDoc.getElementsByTagName("string").length).map { arDoc.getElementsByTagName("string").item(it) }.first { it.attributes.getNamedItem("name")?.nodeValue == "health_office_sanaa" }.textContent\\n        assertTrue(arOffice.contains("مكتب الصحة والبيئة") && arOffice.contains("صنعاء"))\\n'
+          s = s.replace("    tree.write(path,encoding='utf-8',xml_declaration=True)", "    ET.indent(tree, space='    ')\n    tree.write(path,encoding='utf-8',xml_declaration=True)")
+          needle = '        assertTrue(enDoc.getElementsByTagName("string").let { nodes -> (0 until nodes.length).any { nodes.item(it).attributes.getNamedItem("name")?.nodeValue == "health_office_sanaa" } })\n'
+          extra = '        val arOffice = (0 until arDoc.getElementsByTagName("string").length).map { arDoc.getElementsByTagName("string").item(it) }.first { it.attributes.getNamedItem("name")?.nodeValue == "health_office_sanaa" }.textContent\n        assertTrue(arOffice.contains("مكتب الصحة والبيئة") && arOffice.contains("صنعاء"))\n'
           if needle not in s: raise SystemExit("RESOURCE_TEST_ANCHOR_MISSING")
           p.write_text(s.replace(needle, needle + extra), encoding="utf-8")
           PY
