@@ -85,6 +85,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: v9-room-v1-actual-source-files
-          path: |\n            room-v1-extracted/\n            out/daos_locator/
+          path: |
+            room-v1-extracted/
+            out/daos_locator/
           if-no-files-found: error
           retention-days: 1
