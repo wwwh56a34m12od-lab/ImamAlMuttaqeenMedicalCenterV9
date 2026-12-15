@@ -76,7 +76,7 @@ jobs:
                       scan_count += 1
                       print(f"INVALID_UNICODE_ESCAPE file={path.relative_to(project)} line={number} column={match.start()+1} text={line}")
           print(f"INVALID_UNICODE_ESCAPE_COUNT={scan_count}")
-          pattern = re.compile(r'(<string\\b(?=[^>]*\\bname=["\\\']health_office_sanaa["\\\'])[^>]*>)(.*?)(</string\\s*>)', re.DOTALL)
+          pattern = re.compile(r'(<string(?=[^>]*name="health_office_sanaa")[^>]*>)(.*?)(</string *>)', re.DOTALL)
           updated, count = pattern.subn(lambda m: m.group(1) + "Sana&#39;a Health Office" + m.group(3), before, count=1)
           if count != 1:
               raise SystemExit(f"EXPECTED_ONE_health_office_sanaa_STRING_FOUND={count}")
@@ -166,6 +166,7 @@ jobs:
           PROJECT="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9"
           mkdir -p build-evidence
           cp full-build.log build-evidence/ 2>/dev/null
+          cp resource-repair.diff build-evidence/ 2>/dev/null
           find "$PROJECT/app/build/reports" "$PROJECT/app/build/test-results" "$PROJECT/app/build/outputs/apk" -type f -print 2>/dev/null | while read -r f; do
             rel="${f#$PROJECT/}"
             mkdir -p "build-evidence/$(dirname "$rel")"
