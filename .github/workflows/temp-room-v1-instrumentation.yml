@@ -1,0 +1,308 @@
+name: Temporary Room V1 instrumentation tests
+on:
+  push:
+    branches:
+      - temp/v9-room-v1-extract-2026-12-15
+    paths:
+      - ".github/workflows/temp-room-v1-instrumentation.yml"
+permissions:
+  contents: read
+jobs:
+  room-v1-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout immutable V9 baseline
+        uses: actions/checkout@v4
+        with:
+          ref: 25967ca824acc662182e43fb9547c5fb67350615
+          persist-credentials: false
+      - name: Verify archive and extract exact V9 source
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, pathlib, zipfile
+          archive = pathlib.Path("ImamAlMuttaqeenMedicalCenterV9_FULL.zip.zip")
+          raw = archive.read_bytes()
+          expected = "7f662923592cf30fffbd3a233cee5d85b426dfe4"
+          actual = hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest()
+          if actual != expected:
+              raise SystemExit(f"Archive blob mismatch: {actual}")
+          with zipfile.ZipFile(archive) as z:
+              z.extractall("source")
+          print("Verified exact immutable archive blob:", actual)
+          PY
+      - name: Create isolated Room-only Android test harness from original sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          SRC="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/src/main/java/com/imam/muttaqeen/v9"
+          DST="room-v1-harness/app/src/main/java/com/imam/muttaqeen/v9"
+          mkdir -p "$DST/data/local" "$DST/data/repository" "$DST/core/security"
+          cp "$SRC/data/local/AppDatabase.kt" "$DST/data/local/"
+          cp "$SRC/data/local/TypeConverters.kt" "$DST/data/local/"
+          cp "$SRC/data/local/dao/"*.kt "$DST/data/local/dao/" 2>/dev/null || { mkdir -p "$DST/data/local/dao"; cp "$SRC/data/local/dao/"*.kt "$DST/data/local/dao/"; }
+          cp "$SRC/data/local/entity/"*.kt "$DST/data/local/entity/" 2>/dev/null || { mkdir -p "$DST/data/local/entity"; cp "$SRC/data/local/entity/"*.kt "$DST/data/local/entity/"; }
+          cp "$SRC/data/local/AppContainer.kt" "$DST/data/local/"
+          cp "$SRC/data/repository/"*.kt "$DST/data/repository/"
+          cp "$SRC/core/security/PasswordHasher.kt" "$DST/core/security/"
+          mkdir -p room-v1-harness/app/src/main
+          cat > room-v1-harness/settings.gradle.kts <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories { google(); mavenCentral() }
+          }
+          rootProject.name = "RoomV1Harness"
+          include(":app")
+          EOF
+          cat > room-v1-harness/build.gradle.kts <<'EOF'
+          plugins {
+              id("com.android.application") version "8.7.3" apply false
+              id("org.jetbrains.kotlin.android") version "2.0.21" apply false
+              id("com.google.devtools.ksp") version "2.0.21-1.0.28" apply false
+          }
+          EOF
+          cat > room-v1-harness/gradle.properties <<'EOF'
+          org.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          kotlin.code.style=official
+          EOF
+          cat > room-v1-harness/app/build.gradle.kts <<'EOF'
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+              id("com.google.devtools.ksp")
+          }
+          android {
+              namespace = "com.imam.muttaqeen.v9.roomv1harness"
+              compileSdk = 35
+              defaultConfig {
+                  applicationId = "com.imam.muttaqeen.v9.roomv1harness"
+                  minSdk = 24
+                  targetSdk = 35
+                  testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+              }
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions { jvmTarget = "17" }
+          }
+          dependencies {
+              implementation("androidx.room:room-runtime:2.6.1")
+              implementation("androidx.room:room-ktx:2.6.1")
+              implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+              ksp("androidx.room:room-compiler:2.6.1")
+              androidTestImplementation("androidx.test.ext:junit:1.2.1")
+              androidTestImplementation("androidx.test:runner:1.6.2")
+              androidTestImplementation("androidx.test:core:1.6.1")
+              androidTestImplementation("junit:junit:4.13.2")
+          }
+          EOF
+          cat > room-v1-harness/app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:label="Room V1 Test Harness" /></manifest>
+          EOF
+          mkdir -p room-v1-harness/app/src/androidTest/java/com/imam/muttaqeen/v9/data/local
+          cat > room-v1-harness/app/src/androidTest/java/com/imam/muttaqeen/v9/data/local/RoomV1DescriptiveTest.kt <<'EOF'
+          package com.imam.muttaqeen.v9.data.local
+
+          import android.content.Context
+          import android.database.sqlite.SQLiteConstraintException
+          import androidx.test.ext.junit.runners.AndroidJUnit4
+          import androidx.test.platform.app.InstrumentationRegistry
+          import com.imam.muttaqeen.v9.data.local.entity.*
+          import kotlinx.coroutines.runBlocking
+          import org.junit.After
+          import org.junit.Assert.*
+          import org.junit.Before
+          import org.junit.Test
+          import org.junit.runner.RunWith
+          import java.time.LocalDate
+
+          @RunWith(AndroidJUnit4::class)
+          class RoomV1DescriptiveTest {
+              private lateinit var context: Context
+              private lateinit var container: AppContainer
+              private lateinit var db: AppDatabase
+
+              @Before fun setUp() {
+                  context = InstrumentationRegistry.getInstrumentation().context
+                  context.deleteDatabase(AppDatabase.DATABASE_NAME)
+                  container = AppContainer(context)
+                  db = container.database
+              }
+
+              @After fun tearDown() {
+                  if (::db.isInitialized) db.close()
+                  if (::context.isInitialized) context.deleteDatabase(AppDatabase.DATABASE_NAME)
+              }
+
+              private fun count(table: String): Int {
+                  require(table.matches(Regex("[a-z_]+")))
+                  db.openHelper.readableDatabase.query("SELECT COUNT(*) FROM $table").use {
+                      assertTrue(it.moveToFirst())
+                      return it.getInt(0)
+                  }
+              }
+
+              private fun patient(file: String = "PAT-000001"): Long = runBlocking {
+                  db.patientDao().insertPatient(
+                      PatientEntity(uuid = "u-$file", fileNumber = file, fullName = "Patient $file", gender = "male")
+                  )
+              }
+
+              private fun visit(patientId: Long, uuid: String = "visit-1"): Long = runBlocking {
+                  db.visitDao().insertVisit(VisitEntity(uuid = uuid, patientId = patientId))
+              }
+
+              @Test fun opensNamedV1DatabaseAndEnablesDeclaredForeignKeysAndConverters() {
+                  assertEquals("imam_v9.db", AppDatabase.DATABASE_NAME)
+                  db.openHelper.writableDatabase
+                  assertEquals(1, db.openHelper.writableDatabase.version)
+                  db.openHelper.readableDatabase.query("PRAGMA foreign_keys").use {
+                      assertTrue(it.moveToFirst())
+                      assertEquals(1, it.getInt(0))
+                  }
+                  val converter = Converters()
+                  val date = LocalDate.of(2024, 2, 29)
+                  assertEquals(date, converter.toLocalDate(converter.fromLocalDate(date)))
+              }
+
+              @Test fun foreignKeysRestrictAndVisitLabCascadeAreObserved() = runBlocking {
+                  val patientId = patient()
+                  val lab = db.labDao()
+                  val testId = lab.insertTest(LabTestEntity(code = "CRP", nameAr = "CRP", nameEn = "CRP"))
+                  assertThrows(SQLiteConstraintException::class.java) {
+                      runBlocking { lab.insertOrder(LabOrderEntity(orderNumber = "BAD-PAT", patientId = 999999L)) }
+                  }
+
+                  val visitId = visit(patientId)
+                  val orderId = lab.insertOrder(LabOrderEntity(orderNumber = "LAB-1", patientId = patientId, visitId = visitId))
+                  val itemId = lab.insertOrderItem(LabOrderItemEntity(orderId = orderId, testId = testId))
+                  val resultId = lab.insertResult(LabResultEntity(orderItemId = itemId, testId = testId))
+                  lab.insertResultAttachment(LabResultAttachmentEntity(resultId = resultId, uri = "content://test"))
+                  lab.insertReferenceRange(LabReferenceRangeEntity(testId = testId, minValue = 1.0, maxValue = 5.0))
+
+                  assertThrows(SQLiteConstraintException::class.java) {
+                      db.openHelper.writableDatabase.execSQL("DELETE FROM patients WHERE id = ?", arrayOf<Any>(patientId))
+                  }
+                  assertThrows(SQLiteConstraintException::class.java) {
+                      db.openHelper.writableDatabase.execSQL("DELETE FROM lab_tests WHERE id = ?", arrayOf<Any>(testId))
+                  }
+
+                  db.openHelper.writableDatabase.execSQL("DELETE FROM visits WHERE id = ?", arrayOf<Any>(visitId))
+                  assertEquals(0, count("lab_orders"))
+                  assertEquals(0, count("lab_order_items"))
+                  assertEquals(0, count("lab_results"))
+                  assertEquals(0, count("lab_result_attachments"))
+                  assertEquals(1, count("lab_reference_ranges"))
+
+                  db.openHelper.writableDatabase.execSQL("DELETE FROM lab_tests WHERE id = ?", arrayOf<Any>(testId))
+                  assertEquals(0, count("lab_reference_ranges"))
+                  db.openHelper.writableDatabase.execSQL("DELETE FROM patients WHERE id = ?", arrayOf<Any>(patientId))
+                  assertEquals(0, count("patients"))
+              }
+
+              @Test fun createOrderWithItemsAndCreateFullVisitRollbackOnForeignKeyFailure() = runBlocking {
+                  val patientId = patient()
+                  val lab = db.labDao()
+                  val validTestId = lab.insertTest(LabTestEntity(code = "ASO", nameAr = "ASO", nameEn = "ASO"))
+                  assertThrows(SQLiteConstraintException::class.java) {
+                      runBlocking {
+                          lab.createOrderWithItems(
+                              LabOrderEntity(orderNumber = "LAB-ROLLBACK", patientId = patientId),
+                              listOf(validTestId, 987654321L)
+                          )
+                      }
+                  }
+                  assertEquals(0, lab.countOrders())
+                  assertEquals(0, count("lab_order_items"))
+
+                  assertThrows(SQLiteConstraintException::class.java) {
+                      runBlocking {
+                          db.visitDao().createFullVisit(
+                              VisitEntity(uuid = "bad-visit", patientId = 987654321L),
+                              VisitVitalsEntity(visitId = 0L, temperature = 37.0)
+                          )
+                      }
+                  }
+                  assertEquals(0, db.visitDao().countVisits())
+                  assertEquals(0, count("visit_vitals"))
+              }
+
+              @Test fun schemaAllowsDuplicateLogicalLabRowsAndReplaceDeletesChildren() = runBlocking {
+                  val patientId = patient()
+                  val visitId = visit(patientId)
+                  val lab = db.labDao()
+                  val testId = lab.insertTest(LabTestEntity(code = "RF", nameAr = "RF", nameEn = "RF"))
+                  lab.insertTest(LabTestEntity(code = "RF", nameAr = "RF duplicate", nameEn = "RF duplicate"))
+                  assertEquals(2, lab.countTests())
+
+                  val orderId = lab.insertOrder(LabOrderEntity(orderNumber = "LAB-REPLACE", patientId = patientId, visitId = visitId))
+                  val itemId = lab.insertOrderItem(LabOrderItemEntity(orderId = orderId, testId = testId))
+                  lab.insertOrderItem(LabOrderItemEntity(orderId = orderId, testId = testId))
+                  assertEquals(2, lab.getOrderItems(orderId).size)
+
+                  val resultId = lab.insertResult(LabResultEntity(orderItemId = itemId, testId = testId))
+                  lab.insertResultAttachment(LabResultAttachmentEntity(resultId = resultId, uri = "content://replace"))
+                  lab.insertOrderItem(LabOrderItemEntity(id = itemId, orderId = orderId, testId = testId))
+                  assertEquals(0, lab.getResultsForOrderItem(itemId).size)
+                  assertEquals(0, count("lab_result_attachments"))
+
+                  val first = lab.insertResult(LabResultEntity(orderItemId = itemId, testId = testId))
+                  lab.insertResult(LabResultEntity(orderItemId = itemId, testId = testId))
+                  assertEquals(2, lab.getResultsForOrderItem(itemId).size)
+                  lab.insertResultAttachment(LabResultAttachmentEntity(resultId = first, uri = "content://replace-result"))
+                  lab.insertResult(LabResultEntity(id = first, orderItemId = itemId, testId = testId, textValue = "replacement"))
+                  assertEquals(0, count("lab_result_attachments"))
+              }
+
+              @Test fun patientAndVisitReplaceOperationsExposeRestrictAndCascadeEffects() = runBlocking {
+                  val patientId = patient("PAT-000002")
+                  val patientRow = db.patientDao().getPatientById(patientId)!!
+                  val visitId = visit(patientId, "visit-replace")
+                  assertThrows(SQLiteConstraintException::class.java) {
+                      runBlocking { db.patientDao().updatePatient(patientRow.copy(fullName = "Changed")) }
+                  }
+                  assertEquals("Patient PAT-000002", db.patientDao().getPatientById(patientId)?.fullName)
+
+                  val testId = db.labDao().insertTest(LabTestEntity(code = "HCG", nameAr = "HCG", nameEn = "HCG"))
+                  db.labDao().insertOrder(LabOrderEntity(orderNumber = "LAB-VISIT-REPLACE", patientId = patientId, visitId = visitId))
+                  db.visitDao().updateVisit(db.visitDao().getVisitById(visitId)!!.copy(chiefComplaint = "updated"))
+                  assertEquals(0, db.labDao().countOrders())
+                  assertEquals("updated", db.visitDao().getVisitById(visitId)?.chiefComplaint)
+                  assertEquals(1, db.labDao().countTests())
+              }
+          }
+          EOF
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Android SDK and emulator image
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools emulator platforms;android-35 build-tools;35.0.0 system-images;android-35;google_apis;x86_64"
+      - name: Install Gradle 8.11.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+      - name: Run Room V1 instrumentation suite on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          script: gradle -p room-v1-harness :app:connectedDebugAndroidTest --no-daemon --stacktrace
+      - name: Upload Room V1 test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v9-room-v1-instrumentation-results
+          path: room-v1-harness/app/build/outputs/androidTest-results/
+          if-no-files-found: warn
+          retention-days: 1
