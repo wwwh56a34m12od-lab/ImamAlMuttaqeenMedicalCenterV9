@@ -1,0 +1,1 @@
+Phase B activation marker: transactional clinical order lifecycle, audit trail, and lab reference snapshots.
