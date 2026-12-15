@@ -82,8 +82,7 @@ jobs:
                   applicationId = "com.imam.muttaqeen.v9.roomv1harness"
                   minSdk = 24
                   targetSdk = 35
-                  testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-              }
+                  }
               compileOptions {
                   sourceCompatibility = JavaVersion.VERSION_17
                   targetCompatibility = JavaVersion.VERSION_17
@@ -95,23 +94,22 @@ jobs:
               implementation("androidx.room:room-ktx:2.6.1")
               implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
               ksp("androidx.room:room-compiler:2.6.1")
-              androidTestImplementation("androidx.test.ext:junit:1.2.1")
-              androidTestImplementation("androidx.test:runner:1.6.2")
-              androidTestImplementation("androidx.test:core:1.6.1")
-              androidTestImplementation("junit:junit:4.13.2")
+              testImplementation("junit:junit:4.13.2")
+              testImplementation("androidx.test:core:1.6.1")
+              testImplementation("org.robolectric:robolectric:4.14.1")
           }
           EOF
           cat > room-v1-harness/app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:label="Room V1 Test Harness" /></manifest>
           EOF
-          mkdir -p room-v1-harness/app/src/androidTest/java/com/imam/muttaqeen/v9/data/local
-          cat > room-v1-harness/app/src/androidTest/java/com/imam/muttaqeen/v9/data/local/RoomV1DescriptiveTest.kt <<'EOF'
+          mkdir -p room-v1-harness/app/src/test/java/com/imam/muttaqeen/v9/data/local
+          cat > room-v1-harness/app/src/test/java/com/imam/muttaqeen/v9/data/local/RoomV1DescriptiveTest.kt <<'EOF'
           package com.imam.muttaqeen.v9.data.local
 
           import android.content.Context
           import android.database.sqlite.SQLiteConstraintException
-          import androidx.test.ext.junit.runners.AndroidJUnit4
-          import androidx.test.platform.app.InstrumentationRegistry
+          import org.robolectric.RobolectricTestRunner
+          import androidx.test.core.app.ApplicationProvider
           import com.imam.muttaqeen.v9.data.local.entity.*
           import kotlinx.coroutines.runBlocking
           import org.junit.After
@@ -119,16 +117,18 @@ jobs:
           import org.junit.Before
           import org.junit.Test
           import org.junit.runner.RunWith
+          import org.robolectric.annotation.Config
           import java.time.LocalDate
 
-          @RunWith(AndroidJUnit4::class)
+          @RunWith(RobolectricTestRunner::class)
+          @Config(sdk = [35])
           class RoomV1DescriptiveTest {
               private lateinit var context: Context
               private lateinit var container: AppContainer
               private lateinit var db: AppDatabase
 
               @Before fun setUp() {
-                  context = InstrumentationRegistry.getInstrumentation().context
+                  context = ApplicationProvider.getApplicationContext<Context>()
                   context.deleteDatabase(AppDatabase.DATABASE_NAME)
                   container = AppContainer(context)
                   db = container.database
@@ -282,27 +282,24 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - name: Set up Android SDK and emulator image
+      - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: "platform-tools emulator platforms;android-35 build-tools;35.0.0 system-images;android-35;google_apis;x86_64"
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
       - name: Install Gradle 8.11.1
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.11.1"
-      - name: Run Room V1 instrumentation suite on emulator
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          profile: pixel_2
-          script: gradle -p room-v1-harness :app:connectedDebugAndroidTest --no-daemon --stacktrace
+      - name: Run Room V1 descriptive tests on JVM with Robolectric
+        shell: bash
+        run: gradle -p room-v1-harness :app:testDebugUnitTest --no-daemon --stacktrace
       - name: Upload Room V1 test reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: v9-room-v1-instrumentation-results
-          path: room-v1-harness/app/build/outputs/androidTest-results/
+          path: |
+            room-v1-harness/app/build/reports/tests/testDebugUnitTest/
+            room-v1-harness/app/build/test-results/testDebugUnitTest/
           if-no-files-found: warn
           retention-days: 1
