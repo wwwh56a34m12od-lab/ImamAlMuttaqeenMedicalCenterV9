@@ -81,6 +81,9 @@ jobs:
           print("HEALTH_OFFICE_SANAA_OCCURRENCES_BEFORE=" + str(total_keys))
           changed = 0
           for p in resource_files:
+              # Preserve the Arabic office label; normalize only the English resource copy.
+              if p.parent.name != "values-en":
+                  continue
               raw = p.read_bytes()
               original = raw.decode("utf-8-sig")
               updated, count = key_pattern.subn(lambda m: m.group(1) + "Sanaa Health Office" + m.group(3), original)
@@ -159,6 +162,17 @@ jobs:
           set -euo pipefail
           PROJECT="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9"
           base64 -d ci-inputs/apply-phase-a.sh.gz.b64 | gzip -dc > /tmp/apply-phase-a.sh
+          # Keep XML resources readable and assert the Arabic office label remains Arabic.
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("/tmp/apply-phase-a.sh")
+          s = p.read_text(encoding="utf-8")
+          s = s.replace("    tree.write(path,encoding='utf-8',xml_declaration=True)", "    ET.indent(tree, space='    ')\\n    tree.write(path,encoding='utf-8',xml_declaration=True)")
+          needle = '        assertTrue(enDoc.getElementsByTagName("string").let { nodes -> (0 until nodes.length).any { nodes.item(it).attributes.getNamedItem("name")?.nodeValue == "health_office_sanaa" } })\\n'
+          extra = '        val arOffice = (0 until arDoc.getElementsByTagName("string").length).map { arDoc.getElementsByTagName("string").item(it) }.first { it.attributes.getNamedItem("name")?.nodeValue == "health_office_sanaa" }.textContent\\n        assertTrue(arOffice.contains("مكتب الصحة والبيئة") && arOffice.contains("صنعاء"))\\n'
+          if needle not in s: raise SystemExit("RESOURCE_TEST_ANCHOR_MISSING")
+          p.write_text(s.replace(needle, needle + extra), encoding="utf-8")
+          PY
           bash /tmp/apply-phase-a.sh "$PROJECT"
           test -s phase-a-source.diff
           echo "PHASE_A_SCRIPT_SHA256=$(sha256sum ci-inputs/apply-phase-a.sh.gz.b64 | cut -d' ' -f1)"
