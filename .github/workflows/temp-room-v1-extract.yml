@@ -16,7 +16,7 @@ jobs:
         with:
           ref: 25967ca824acc662182e43fb9547c5fb67350615
           persist-credentials: false
-      - name: Verify archive fingerprint and extract exactly seven requested files
+      - name: Verify archive fingerprint and extract the two actual Room V1 source files
         shell: bash
         run: |
           set -euo pipefail
@@ -76,7 +76,7 @@ jobs:
                       print("Extracted:", info.filename, "->", target)
           with (out / "extracted_files_sha256.txt").open("w", encoding="utf-8") as f:
               for source, target, digest in extracted:
-              f.write(f"{digest}  {target}  [archive: {source}]\n")
+                f.write(f"{digest}  {target}  [archive: {source}]\n")
           if not extracted:
               print("No matching Kotlin source files found in the archive.")
           print(f"Matched Kotlin source files: {len(extracted)}")
