@@ -76,7 +76,7 @@ jobs:
                       print("Extracted:", info.filename, "->", target)
           with (out / "extracted_files_sha256.txt").open("w", encoding="utf-8") as f:
               for source, target, digest in extracted:
-                  f.write(f"{digest}  {target}  [archive: {source}]\\n")
+              f.write(f"{digest}  {target}  [archive: {source}]\n")
           if not extracted:
               print("No matching Kotlin source files found in the archive.")
           print(f"Matched Kotlin source files: {len(extracted)}")
