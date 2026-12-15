@@ -47,7 +47,8 @@ jobs:
               missing = [name for name, items in matches.items() if not items]
               duplicate = [name for name, items in matches.items() if len(items) > 1]
               if missing or duplicate:
-                  raise SystemExit(f"Extraction stopped; missing={missing}, duplicate_paths={duplicate}")
+                  candidates = [i.filename for i in z.infolist() if any(k in i.filename.lower() for k in ("lab", "database", "entity")) and not i.is_dir()]
+              raise SystemExit(f"Extraction stopped; missing={missing}, duplicate_paths={duplicate}, candidates={candidates}")
               for name, items in matches.items():
                   (out / name).write_bytes(z.read(items[0]))
                   print(f"Extracted {name} ({items[0].file_size} bytes)")
