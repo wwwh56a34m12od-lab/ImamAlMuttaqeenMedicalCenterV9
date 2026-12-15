@@ -69,10 +69,9 @@ jobs:
           db.write_text(text)
           converters = base / "TypeConverters.kt"
           text = converters.read_text()
-          text = re.sub(
-              r"\s*@TypeConverter\s+fun fromTimestamp\(value: Long\?\): Long\? = value\s+@TypeConverter\s+fun toTimestamp\(value: Long\?\): Long\? = value\s*",
-              "\\n",
-              text,
+          text = text.replace(
+              "    @TypeConverter\n    fun fromTimestamp(value: Long?): Long? = value\n\n    @TypeConverter\n    fun toTimestamp(value: Long?): Long? = value\n\n",
+              "",
           )
           if "fromTimestamp" in text or "toTimestamp" in text:
               raise SystemExit("No-op Long identity converters were not removed from test harness")
