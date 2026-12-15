@@ -41,12 +41,11 @@ jobs:
               missing = [name for name, items in matches.items() if not items]
               duplicate = [name for name, items in matches.items() if len(items) > 1]
               if missing or duplicate:
-                  candidates = [i.filename for i in z.infolist() if any(k in i.filename.lower() for k in ("lab", "database", "entity")) and not i.is_dir()]
-              raise SystemExit(f"Extraction stopped; missing={missing}, duplicate_paths={duplicate}, candidates={candidates}")
+                  raise SystemExit(f"Extraction stopped; missing={missing}, duplicate_paths={duplicate}")
               for name, items in matches.items():
                   (out / name).write_bytes(z.read(items[0]))
                   print(f"Extracted {name} ({items[0].file_size} bytes)")
-          print("Extraction complete: exactly seven requested files.")
+          print("Extraction complete: exactly two actual source files.")
           PY
       - name: Publish short-lived review artifact
         uses: actions/upload-artifact@v4
