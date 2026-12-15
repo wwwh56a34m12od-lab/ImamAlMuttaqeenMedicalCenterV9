@@ -44,6 +44,8 @@ jobs:
           cp "$SRC/data/local/TypeConverters.kt" "$DST/data/local/"
           mkdir -p "$DST/data/local/dao" "$DST/data/local/entity"
           cp "$SRC/data/local/dao/UserDao.kt" "$SRC/data/local/dao/PatientDao.kt" "$SRC/data/local/dao/VisitDao.kt" "$SRC/data/local/dao/LabDao.kt" "$DST/data/local/dao/"
+          cp "repair-patches/PharmacyDao.kt" "$DST/data/local/dao/PharmacyDao.kt"
+          cp "repair-patches/PharmacyRepository.kt" "$DST/data/repository/PharmacyRepository.kt"
           cp "$SRC/data/local/entity/"*.kt "$DST/data/local/entity/"
           cp "$SRC/data/local/AppContainer.kt" "$DST/data/local/"
           cp "$SRC/core/security/PasswordHasher.kt" "$DST/core/security/"
@@ -64,7 +66,7 @@ jobs:
           base = pathlib.Path("room-v1-harness/app/src/main/java/com/imam/muttaqeen/v9/data/local")
           db = base / "AppDatabase.kt"
           text = db.read_text()
-          keep = {"userDao", "patientDao", "visitDao", "labDao"}
+          keep = {"userDao", "patientDao", "visitDao", "labDao", "pharmacyDao"}
           text = re.sub(
               r"^\s*abstract fun (\w+)\(\): [^\n]+\n",
               lambda m: m.group(0) if m.group(1) in keep else "",
@@ -73,6 +75,12 @@ jobs:
           )
           if any(f"abstract fun {name}()" not in text for name in keep):
               raise SystemExit("Required target DAO accessors missing from harness AppDatabase")
+          if "import com.imam.muttaqeen.v9.data.local.dao.PharmacyDao" not in text:
+              text = text.replace("import com.imam.muttaqeen.v9.data.local.dao.LabDao", "import com.imam.muttaqeen.v9.data.local.dao.LabDao\\nimport com.imam.muttaqeen.v9.data.local.dao.PharmacyDao")
+          if "abstract fun pharmacyDao()" not in text:
+              text = re.sub(r"\\n}\\s*$", "\\n    abstract fun pharmacyDao(): PharmacyDao\\n}\\n", text)
+          if "abstract fun pharmacyDao()" not in text:
+              raise SystemExit("Could not add PharmacyDao accessor to isolated AppDatabase")
           db.write_text(text)
           converters = base / "TypeConverters.kt"
           text = converters.read_text()
@@ -83,7 +91,7 @@ jobs:
           if "fromTimestamp" in text or "toTimestamp" in text:
               raise SystemExit("No-op Long identity converters were not removed from test harness")
           converters.write_text(text)
-          print("Harness scope: complete V1 entity list; User/Patient/Visit/Lab DAOs only.")
+          print("Harness scope: complete V1 entity list; User/Patient/Visit/Lab/Pharmacy DAOs.")
           print("Harness-only converter adjustment: removed redundant Long-to-Long identity converters; LocalDate converters retained.")
           PY
           mkdir -p room-v1-harness/app/src/main
@@ -200,12 +208,22 @@ jobs:
                   assertEquals("imam_v9.db", AppDatabase.DATABASE_NAME)
                   val sqlite = db.openHelper.writableDatabase
                   assertEquals(1, sqlite.version)
-                  sqlite.query("PRAGMA foreign_keys").use {
-                      assertTrue(it.moveToFirst())
-                      val pragmaValue = it.getInt(0)
-                      assertTrue("PRAGMA foreign_keys must be 0 or 1, was $pragmaValue", pragmaValue == 0 || pragmaValue == 1)
-                      println("ROOM_V1_PRAGMA_FOREIGN_KEYS=$pragmaValue (Robolectric observation; constraint behavior is asserted independently)")
+                  fun pragmaForeignKeys(): Int = sqlite.query("PRAGMA foreign_keys").use {
+                      assertTrue(it.moveToFirst()); it.getInt(0)
                   }
+                  val pragmaBefore = pragmaForeignKeys()
+                  assertTrue("PRAGMA foreign_keys must be 0 or 1, was $pragmaBefore", pragmaBefore == 0 || pragmaBefore == 1)
+                  val patientId = runBlocking { patient("PAT-PRAGMA-SAME-CONNECTION") }
+                  val roomReadVisibleOnSameConnection = sqlite.query("SELECT COUNT(*) FROM patients WHERE id = $patientId").use {
+                      assertTrue(it.moveToFirst()); it.getInt(0) == 1
+                  }
+                  val invalidFkRejected = try {
+                      sqlite.execSQL("INSERT INTO lab_orders (orderNumber, patientId) VALUES ('LAB-PRAGMA-INVALID', 987654321)")
+                      false
+                  } catch (_: SQLiteConstraintException) { true }
+                  if (!invalidFkRejected) sqlite.execSQL("DELETE FROM lab_orders WHERE orderNumber = 'LAB-PRAGMA-INVALID'")
+                  val pragmaAfter = pragmaForeignKeys()
+                  println("ROOM_V1_PRAGMA_SAME_CONNECTION before=$pragmaBefore after=$pragmaAfter roomReadVisible=$roomReadVisibleOnSameConnection invalidFkRejected=$invalidFkRejected")
                   val converter = Converters()
                   val date = LocalDate.of(2024, 2, 29)
                   val encoded = converter.fromLocalDate(date)
@@ -357,6 +375,26 @@ jobs:
               }
           }
           EOF
+      - name: Inspect exact V1 pharmacy entity declarations copied from immutable archive
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import pathlib, re
+          root = pathlib.Path("room-v1-harness/app/src/main/java/com/imam/muttaqeen/v9/data/local/entity")
+          names = {"MedicineEntity","MedicineCategoryEntity","MedicineBatchEntity","SupplierEntity","PrescriptionEntity","PrescriptionItemEntity","DispensingRecordEntity","MedicineMovementEntity","InventoryEntity","InventoryMovementEntity"}
+          found = set()
+          for p in root.glob("*.kt"):
+              s = p.read_text()
+              for m in re.finditer(r"(?s)(@Entity\\b.*?data class\\s+(\\w+)\\s*\\(.*?\\n\\))", s):
+                  if m.group(2) in names:
+                      found.add(m.group(2))
+                      print(f"===== {p.name}: {m.group(2)} =====")
+                      print(m.group(1))
+          missing = names - found
+          if missing:
+              raise SystemExit("Missing V1 pharmacy entity declarations: " + ", ".join(sorted(missing)))
+          print("PHARMACY_ENTITY_DECLARATIONS=PASS count=" + str(len(found)))
+          PY
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
@@ -381,5 +419,8 @@ jobs:
           path: |
             room-v1-harness/app/build/reports/tests/testDebugUnitTest/
             room-v1-harness/app/build/test-results/testDebugUnitTest/
+            room-v1-harness/app/src/main/java/com/imam/muttaqeen/v9/data/local/entity/
+            room-v1-harness/app/src/main/java/com/imam/muttaqeen/v9/data/local/dao/PharmacyDao.kt
+            room-v1-harness/app/src/main/java/com/imam/muttaqeen/v9/data/repository/PharmacyRepository.kt
           if-no-files-found: warn
           retention-days: 1
