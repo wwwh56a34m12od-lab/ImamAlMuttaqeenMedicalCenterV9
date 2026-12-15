@@ -1,0 +1,61 @@
+name: Temporary Room V1 source extraction (read-only)
+on:
+  push:
+    branches:
+      - temp/v9-room-v1-extract-2026-12-15
+    paths:
+      - ".github/workflows/temp-room-v1-extract.yml"
+permissions:
+  contents: read
+jobs:
+  extract-only:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout authorized baseline commit
+        uses: actions/checkout@v4
+        with:
+          ref: 25967ca824acc662182e43fb9547c5fb67350615
+          persist-credentials: false
+      - name: Verify archive fingerprint and extract exactly seven requested files
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, pathlib, zipfile
+          archive = pathlib.Path("ImamAlMuttaqeenMedicalCenterV9_FULL.zip.zip")
+          expected = "7f662923592cf30fffbd3a233cee5d85b426dfe4"
+          actual = hashlib.sha1(archive.read_bytes()).hexdigest()
+          if actual != expected:
+              raise SystemExit(f"Archive SHA-1 mismatch: {actual}")
+          wanted = {
+              "LabTestEntity.kt",
+              "LabOrderEntity.kt",
+              "LabOrderItemEntity.kt",
+              "LabResultEntity.kt",
+              "LabReferenceRangeEntity.kt",
+              "LabResultAttachmentEntity.kt",
+              "AppDatabase.kt",
+          }
+          out = pathlib.Path("room-v1-extracted")
+          out.mkdir(exist_ok=True)
+          with zipfile.ZipFile(archive) as z:
+              matches = {name: [] for name in wanted}
+              for info in z.infolist():
+                  if not info.is_dir() and pathlib.PurePosixPath(info.filename).name in wanted:
+                      matches[pathlib.PurePosixPath(info.filename).name].append(info)
+              missing = [name for name, items in matches.items() if not items]
+              duplicate = [name for name, items in matches.items() if len(items) > 1]
+              if missing or duplicate:
+                  raise SystemExit(f"Extraction stopped; missing={missing}, duplicate_paths={duplicate}")
+              for name, items in matches.items():
+                  (out / name).write_bytes(z.read(items[0]))
+                  print(f"Extracted {name} ({items[0].file_size} bytes)")
+          print("Extraction complete: exactly seven requested files.")
+          PY
+      - name: Publish short-lived review artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: v9-room-v1-seven-source-files
+          path: room-v1-extracted/
+          if-no-files-found: error
+          retention-days: 1
