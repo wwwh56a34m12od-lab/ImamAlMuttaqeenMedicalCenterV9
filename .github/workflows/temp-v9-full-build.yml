@@ -51,50 +51,73 @@ jobs:
           set -euo pipefail
           PROJECT="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9"
           python3 - <<'PY'
-          import difflib, pathlib, re, sys
+          import difflib, pathlib, re, hashlib, xml.etree.ElementTree as ET
+          root = pathlib.Path("source")
           project = pathlib.Path("source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9")
-          target = project / "app/src/main/res/values-en/strings.xml"
-          if not target.is_file():
-              raise SystemExit(f"RESOURCE_FILE_MISSING={target}")
-          before = target.read_text(encoding="utf-8")
-          lines = before.splitlines()
-          print("=== RESOURCE CONTEXT BEFORE: values-en/strings.xml ===")
-          for i in range(max(1, 4-3), min(len(lines), 4+5)+1):
-              print(f"{i}: {lines[i-1]}")
-          key_line = next((i for i, line in enumerate(lines, 1) if 'name="health_office_sanaa"' in line or "name='health_office_sanaa'" in line), None)
-          if key_line:
-              print(f"=== health_office_sanaa context (line {key_line}) ===")
-              for i in range(max(1, key_line-2), min(len(lines), key_line+2)+1):
-                  print(f"{i}: {lines[i-1]}")
-          invalid_re = re.compile(r"\\u(?![0-9a-fA-F]{4})")
-          print("=== INVALID \\u ESCAPE SCAN: all res/values*/strings.xml ===")
-          scan_count = 0
-          for path in sorted((project / "app/src/main/res").glob("values*/strings.xml")):
-              content = path.read_text(encoding="utf-8")
-              for number, line in enumerate(content.splitlines(), 1):
-                  for match in invalid_re.finditer(line):
-                      scan_count += 1
-                      print(f"INVALID_UNICODE_ESCAPE file={path.relative_to(project)} line={number} column={match.start()+1} text={line}")
-          print(f"INVALID_UNICODE_ESCAPE_COUNT={scan_count}")
-          pattern = re.compile(r'(<string(?=[^>]*name="health_office_sanaa")[^>]*>)(.*?)(</string *>)', re.DOTALL)
-          updated, count = pattern.subn(lambda m: m.group(1) + "Sana&#39;a Health Office" + m.group(3), before, count=1)
-          if count != 1:
-              raise SystemExit(f"EXPECTED_ONE_health_office_sanaa_STRING_FOUND={count}")
-          if invalid_re.search(updated):
-              remaining = [f"{i}:{line}" for i, line in enumerate(updated.splitlines(), 1) if invalid_re.search(line)]
-              print("INVALID_ESCAPES_REMAINING_IN_TARGET=" + " | ".join(remaining))
-          target.write_text(updated, encoding="utf-8")
-          print("=== RESOURCE CONTEXT AFTER: values-en/strings.xml ===")
-          after_lines = updated.splitlines()
-          after_key = next(i for i, line in enumerate(after_lines, 1) if 'name="health_office_sanaa"' in line or "name='health_office_sanaa'" in line)
-          for i in range(max(1, after_key-2), min(len(after_lines), after_key+2)+1):
-              print(f"{i}: {after_lines[i-1]}")
-          diff = "".join(difflib.unified_diff(before.splitlines(True), updated.splitlines(True), fromfile="a/app/src/main/res/values-en/strings.xml", tofile="b/app/src/main/res/values-en/strings.xml"))
-          pathlib.Path("resource-repair.diff").write_text(diff, encoding="utf-8")
-          print("=== ACTUAL RESOURCE DIFF ===")
-          print(diff, end="")
-          if not diff:
-              raise SystemExit("RESOURCE_DIFF_EMPTY")
+          expected = project / "app/src/main/res/values-en/strings.xml"
+          print("GRADLE_PROJECT_EXPECTED=" + str(project.resolve()))
+          print("EXPECTED_RESOURCE=" + str(expected.resolve()))
+          candidates = sorted(root.rglob("values-en/strings.xml"))
+          print("ALL_VALUES_EN_STRINGS_FILES_COUNT=" + str(len(candidates)))
+          for p in candidates:
+              print("VALUES_EN_FILE=" + str(p))
+          if not expected.is_file():
+              raise SystemExit("EXPECTED_GRADLE_RESOURCE_MISSING=" + str(expected))
+          resource_files = sorted((project / "app/src/main/res").glob("values*/strings.xml"))
+          key_pattern = re.compile(r'(<string\b(?=[^>]*\bname=["\']health_office_sanaa["\'])[^>]*>)(.*?)(</string\s*>)', re.DOTALL)
+          invalid_pattern = re.compile(r'\\u(?![0-9a-fA-F]{4})')
+          total_keys = 0
+          diffs = []
+          print("=== ALL health_office_sanaa OCCURRENCES BEFORE ===")
+          for p in resource_files:
+              raw = p.read_bytes()
+              text = raw.decode("utf-8-sig")
+              for m in key_pattern.finditer(text):
+                  total_keys += 1
+                  print(f"KEY_OCCURRENCE file={p} value_repr={m.group(2)!r} utf8_hex={m.group(2).encode('utf-8').hex()}")
+          if total_keys == 0:
+              raise SystemExit("HEALTH_OFFICE_SANAA_NOT_FOUND_IN_GRADLE_RESOURCES")
+          print("HEALTH_OFFICE_SANAA_OCCURRENCES_BEFORE=" + str(total_keys))
+          changed = 0
+          for p in resource_files:
+              raw = p.read_bytes()
+              original = raw.decode("utf-8-sig")
+              updated, count = key_pattern.subn(lambda m: m.group(1) + "Sanaa Health Office" + m.group(3), original)
+              if count:
+                  p.write_bytes(updated.encode("utf-8"))
+                  changed += count
+                  diffs.append("".join(difflib.unified_diff(original.splitlines(True), updated.splitlines(True), fromfile="a/"+str(p), tofile="b/"+str(p))))
+                  ET.parse(p)
+          if changed == 0:
+              raise SystemExit("NO_HEALTH_OFFICE_SANAA_REPLACEMENT_PERFORMED")
+          print("HEALTH_OFFICE_SANAA_OCCURRENCES_REPAIRED=" + str(changed))
+          print("=== RESOURCE FILE INVENTORY AND ESCAPE SCAN AFTER ===")
+          invalid_total = 0
+          for p in resource_files:
+              content = p.read_text(encoding="utf-8")
+              for n, line in enumerate(content.splitlines(), 1):
+                  for m in invalid_pattern.finditer(line):
+                      invalid_total += 1
+                      print(f"INVALID_ESCAPE file={p} line={n} column={m.start()+1} repr={line!r}")
+          print("INVALID_ESCAPE_COUNT=" + str(invalid_total))
+          if invalid_total:
+              raise SystemExit("INVALID_UNICODE_ESCAPE_REMAINS_IN_RESOURCE_STRINGS")
+          actual = expected.read_text(encoding="utf-8")
+          lines = actual.splitlines()
+          print("=== FINAL GRADLE INPUT RESOURCE: numbered lines and Unicode codepoints ===")
+          for n, line in enumerate(lines, 1):
+              if n <= 15 or "health_office_sanaa" in line or any(ch in line for ch in ["'", '"', "–", "—", "-", "\\", "\u200b", "\ufeff"]):
+                  cps = " ".join(f"U+{ord(ch):04X}" for ch in line)
+                  print(f"LINE {n}: {line!r}")
+                  print(f"LINE {n} UTF8_HEX={line.encode('utf-8').hex()}")
+                  print(f"LINE {n} CODEPOINTS={cps}")
+          ET.parse(expected)
+          print("FINAL_RESOURCE_SHA256=" + hashlib.sha256(expected.read_bytes()).hexdigest())
+          print("=== ACTUAL RESOURCE DIFF(S) ===")
+          for diff in diffs:
+              print(diff, end="")
+          pathlib.Path("resource-repair.diff").write_text("".join(diffs), encoding="utf-8")
+          print("RESOURCE_XML_PARSE=PASS")
           print("RESOURCE_REPAIR=PASS")
           PY
 
@@ -153,6 +176,20 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
+          echo "GRADLE_PWD=$(pwd)"
+          test "$(pwd)" = "$GITHUB_WORKSPACE/source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9"
+          python3 - <<'PY'
+          import pathlib, hashlib, xml.etree.ElementTree as ET
+          p = pathlib.Path("app/src/main/res/values-en/strings.xml")
+          b = p.read_bytes()
+          print("AAPT_INPUT_PATH=" + str(p.resolve()))
+          print("AAPT_INPUT_SHA256=" + hashlib.sha256(b).hexdigest())
+          print("AAPT_INPUT_UTF8_VALID=" + str(bool(b.decode("utf-8"))))
+          ET.parse(p)
+          for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
+              if n <= 15 or "health_office_sanaa" in line or any(ch in line for ch in ["'", '"', "–", "—", "-", "\\\\"]):
+                  print(f"AAPT_INPUT_LINE_{n}={line!r}")
+          PY
           gradle :app:assembleDebug :app:testDebugUnitTest --no-daemon --stacktrace --continue 2>&1 | tee "$GITHUB_WORKSPACE/full-build.log"
           result=${PIPESTATUS[0]}
           echo "GRADLE_EXIT_CODE=$result" | tee -a "$GITHUB_WORKSPACE/full-build.log"
