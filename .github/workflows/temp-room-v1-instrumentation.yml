@@ -371,6 +371,142 @@ jobs:
                   assertEquals("updated", db.visitDao().getVisitById(visitId)?.chiefComplaint)
                   assertEquals(1, db.labDao().countTests())
               }
+
+              @Test fun pharmacyDispensingWithinAvailableStockUpdatesBatchInventoryAndLedgers() = runBlocking {
+                  val dao = db.pharmacyDao()
+                  val repository = com.imam.muttaqeen.v9.data.repository.PharmacyRepository(dao)
+                  val patientId = patient("PAT-PHARMACY-WITHIN")
+                  val medicineId = repository.addMedicine(
+                      MedicineEntity(code = "MED-WITHIN", nameAr = "دواء اختبار", nameEn = "Test medicine")
+                  )
+                  val batchId = repository.addBatch(
+                      MedicineBatchEntity(
+                          medicineId = medicineId,
+                          batchNumber = "BATCH-WITHIN",
+                          expiryDate = System.currentTimeMillis() + 30L * 24 * 60 * 60 * 1000,
+                          quantity = 20.0
+                      )
+                  )
+                  val prescriptionId = repository.createPrescription(
+                      patientId = patientId,
+                      visitId = null,
+                      doctorId = null,
+                      items = listOf(PrescriptionItemEntity(prescriptionId = 0L, medicineId = medicineId, quantity = 5.0)),
+                      notes = "within-stock test"
+                  )
+                  val itemId = repository.getPrescriptionItems(prescriptionId).single().id
+                  val beforeBatch = dao.getBatchById(batchId)!!.quantity
+                  val beforeInventory = dao.getInventoryForMedicine(medicineId)!!.availableQuantity
+                  val accepted = repository.dispensePrescriptionItem(itemId, batchId, 3.0, null)
+                  val afterBatch = dao.getBatchById(batchId)!!.quantity
+                  val afterInventory = dao.getInventoryForMedicine(medicineId)!!.availableQuantity
+                  val dispensed = repository.getDispensedQuantity(itemId)
+                  val dispensingRows = count("dispensing_records")
+                  val medicineMovements = repository.getMovements(medicineId).count { it.movementType == "dispense" }
+                  val inventorySales = count("inventory_movements")
+                  assertTrue(accepted)
+                  assertEquals(20.0, beforeBatch, 0.000001)
+                  assertEquals(17.0, afterBatch, 0.000001)
+                  assertEquals(20.0, beforeInventory, 0.000001)
+                  assertEquals(17.0, afterInventory, 0.000001)
+                  assertEquals(3.0, dispensed, 0.000001)
+                  assertEquals(1, dispensingRows)
+                  assertEquals(1, medicineMovements)
+                  assertEquals(2, inventorySales) // one purchase movement plus one sale movement
+                  println("PHARMACY_WITHIN accepted=$accepted batchBefore=$beforeBatch batchAfter=$afterBatch inventoryBefore=$beforeInventory inventoryAfter=$afterInventory dispensed=$dispensed dispensingRows=$dispensingRows medicineDispenseMovements=$medicineMovements inventoryMovementRows=$inventorySales")
+              }
+
+              @Test fun pharmacyDispensingBeyondStockIsRejectedWithoutPartialRecordsOrNegativeBalance() = runBlocking {
+                  val dao = db.pharmacyDao()
+                  val repository = com.imam.muttaqeen.v9.data.repository.PharmacyRepository(dao)
+                  val patientId = patient("PAT-PHARMACY-OVER")
+                  val medicineId = repository.addMedicine(
+                      MedicineEntity(code = "MED-OVER", nameAr = "دواء تجاوز", nameEn = "Overstock test")
+                  )
+                  val batchId = repository.addBatch(
+                      MedicineBatchEntity(
+                          medicineId = medicineId,
+                          batchNumber = "BATCH-OVER",
+                          expiryDate = System.currentTimeMillis() + 30L * 24 * 60 * 60 * 1000,
+                          quantity = 5.0
+                      )
+                  )
+                  val prescriptionId = repository.createPrescription(
+                      patientId = patientId,
+                      visitId = null,
+                      doctorId = null,
+                      items = listOf(PrescriptionItemEntity(prescriptionId = 0L, medicineId = medicineId, quantity = 8.0)),
+                      notes = "over-stock test"
+                  )
+                  val itemId = repository.getPrescriptionItems(prescriptionId).single().id
+                  val beforeBatch = dao.getBatchById(batchId)!!.quantity
+                  val beforeInventory = dao.getInventoryForMedicine(medicineId)!!.availableQuantity
+                  val accepted = repository.dispensePrescriptionItem(itemId, batchId, 8.0, null)
+                  val afterBatch = dao.getBatchById(batchId)!!.quantity
+                  val afterInventory = dao.getInventoryForMedicine(medicineId)!!.availableQuantity
+                  val dispensed = repository.getDispensedQuantity(itemId)
+                  val dispensingRows = count("dispensing_records")
+                  val medicineMovements = repository.getMovements(medicineId).count { it.movementType == "dispense" }
+                  val inventoryMovements = count("inventory_movements")
+                  assertFalse(accepted)
+                  assertEquals(5.0, beforeBatch, 0.000001)
+                  assertEquals(5.0, afterBatch, 0.000001)
+                  assertEquals(5.0, beforeInventory, 0.000001)
+                  assertEquals(5.0, afterInventory, 0.000001)
+                  assertEquals(0.0, dispensed, 0.000001)
+                  assertEquals(0, dispensingRows)
+                  assertEquals(0, medicineMovements)
+                  assertEquals(1, inventoryMovements) // purchase only; no partial sale movement
+                  println("PHARMACY_OVER accepted=$accepted batchBefore=$beforeBatch batchAfter=$afterBatch inventoryBefore=$beforeInventory inventoryAfter=$afterInventory dispensed=$dispensed dispensingRows=$dispensingRows medicineDispenseMovements=$medicineMovements inventoryMovementRows=$inventoryMovements")
+              }
+
+              @Test fun pharmacyDispensingFromExpiredBatchIsRejectedWithoutPartialRecords() = runBlocking {
+                  val dao = db.pharmacyDao()
+                  val repository = com.imam.muttaqeen.v9.data.repository.PharmacyRepository(dao)
+                  val patientId = patient("PAT-PHARMACY-EXPIRED")
+                  val medicineId = repository.addMedicine(
+                      MedicineEntity(code = "MED-EXPIRED", nameAr = "دواء منتهي", nameEn = "Expired test")
+                  )
+                  val now = System.currentTimeMillis()
+                  val expiredAt = now - 24L * 60 * 60 * 1000
+                  val batchId = repository.addBatch(
+                      MedicineBatchEntity(
+                          medicineId = medicineId,
+                          batchNumber = "BATCH-EXPIRED",
+                          expiryDate = expiredAt,
+                          quantity = 6.0
+                      )
+                  )
+                  val prescriptionId = repository.createPrescription(
+                      patientId = patientId,
+                      visitId = null,
+                      doctorId = null,
+                      items = listOf(PrescriptionItemEntity(prescriptionId = 0L, medicineId = medicineId, quantity = 2.0)),
+                      notes = "expired-batch test"
+                  )
+                  val itemId = repository.getPrescriptionItems(prescriptionId).single().id
+                  val beforeBatch = dao.getBatchById(batchId)!!.quantity
+                  val beforeInventory = dao.getInventoryForMedicine(medicineId)!!.availableQuantity
+                  val expiredBatchCount = repository.getExpiredBatches().count { it.id == batchId }
+                  val accepted = repository.dispensePrescriptionItem(itemId, batchId, 2.0, null)
+                  val afterBatch = dao.getBatchById(batchId)!!.quantity
+                  val afterInventory = dao.getInventoryForMedicine(medicineId)!!.availableQuantity
+                  val dispensed = repository.getDispensedQuantity(itemId)
+                  val dispensingRows = count("dispensing_records")
+                  val medicineMovements = repository.getMovements(medicineId).count { it.movementType == "dispense" }
+                  val inventoryMovements = count("inventory_movements")
+                  assertEquals(1, expiredBatchCount)
+                  assertFalse(accepted)
+                  assertEquals(6.0, beforeBatch, 0.000001)
+                  assertEquals(6.0, afterBatch, 0.000001)
+                  assertEquals(6.0, beforeInventory, 0.000001)
+                  assertEquals(6.0, afterInventory, 0.000001)
+                  assertEquals(0.0, dispensed, 0.000001)
+                  assertEquals(0, dispensingRows)
+                  assertEquals(0, medicineMovements)
+                  assertEquals(1, inventoryMovements) // purchase only; no partial sale movement
+                  println("PHARMACY_EXPIRED now=$now expiryDate=$expiredAt expiredBatchCount=$expiredBatchCount accepted=$accepted batchBefore=$beforeBatch batchAfter=$afterBatch inventoryBefore=$beforeInventory inventoryAfter=$afterInventory dispensed=$dispensed dispensingRows=$dispensingRows medicineDispenseMovements=$medicineMovements inventoryMovementRows=$inventoryMovements")
+              }
           }
           EOF
       - name: Inspect exact V1 pharmacy entity declarations copied from immutable archive
