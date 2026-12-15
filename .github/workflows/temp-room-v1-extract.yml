@@ -28,15 +28,9 @@ jobs:
           actual = hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest()
           if actual != expected:
               raise SystemExit(f"Archive SHA-1 mismatch: {actual}")
-          wanted = {
-              "LabTestEntity.kt",
-              "LabOrderEntity.kt",
-              "LabOrderItemEntity.kt",
-              "LabResultEntity.kt",
-              "LabReferenceRangeEntity.kt",
-              "LabResultAttachmentEntity.kt",
-              "AppDatabase.kt",
-          }
+          # The archive stores the six lab entity declarations together in LabEntities.kt.
+          # Extract the two actual source files; do not fabricate split Kotlin files.
+          wanted = {"LabEntities.kt", "AppDatabase.kt"}
           out = pathlib.Path("room-v1-extracted")
           out.mkdir(exist_ok=True)
           with zipfile.ZipFile(archive) as z:
@@ -57,7 +51,7 @@ jobs:
       - name: Publish short-lived review artifact
         uses: actions/upload-artifact@v4
         with:
-          name: v9-room-v1-seven-source-files
+          name: v9-room-v1-actual-source-files
           path: room-v1-extracted/
           if-no-files-found: error
           retention-days: 1
