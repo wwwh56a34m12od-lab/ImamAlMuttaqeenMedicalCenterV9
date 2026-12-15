@@ -177,6 +177,21 @@ jobs:
           test -s phase-a-source.diff
           echo "PHASE_A_SCRIPT_SHA256=$(sha256sum ci-inputs/apply-phase-a.sh.gz.b64 | cut -d' ' -f1)"
 
+      - name: Apply Phase B clinical orders, audit trail, and lab reference snapshots
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROJECT="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9"
+          mkdir -p /tmp/v9-phase-b
+          base64 -d ci-inputs/phase-b-patch.tar.gz.b64 | tar -xz -C /tmp/v9-phase-b
+          bash /tmp/v9-phase-b/phase-b/apply-phase-b.sh "$PROJECT"
+          test -s phase-b-source.diff
+          echo "PHASE_B_PATCH_SHA256=$(sha256sum ci-inputs/phase-b-patch.tar.gz.b64 | cut -d' ' -f1)"
+          ! grep -R -E 'DELETE FROM (lab_orders|lab_order_items|lab_results|radiology_orders|radiology_reports|prescriptions)' "$PROJECT/app/src/main/java/com/imam/muttaqeen/v9/data/local/dao"
+          test -f "$PROJECT/app/src/main/java/com/imam/muttaqeen/v9/data/local/AppDatabase.kt"
+          grep -q 'version = 1' "$PROJECT/app/src/main/java/com/imam/muttaqeen/v9/data/local/AppDatabase.kt"
+          echo "PHASE_B_NO_SCHEMA_OR_DESTRUCTIVE_DELETE_ASSERTIONS=PASS"
+
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
@@ -239,6 +254,7 @@ jobs:
           cp resource-repair.diff build-evidence/ 2>/dev/null
           cp kotlin-source-repair.diff build-evidence/ 2>/dev/null
           cp phase-a-source.diff build-evidence/ 2>/dev/null
+          cp phase-b-source.diff build-evidence/ 2>/dev/null
           find "$PROJECT/app/build/reports" "$PROJECT/app/build/test-results" "$PROJECT/app/build/outputs/apk" -type f -print 2>/dev/null | while read -r f; do
             rel="${f#$PROJECT/}"
             mkdir -p "build-evidence/$(dirname "$rel")"
@@ -250,6 +266,7 @@ jobs:
             echo "archive_blob=7f662923592cf30fffbd3a233cee5d85b426dfe4"
             echo "kotlin_repair_script=ci-inputs/apply-v9-kotlin-repairs.sh"
             echo "phase_a_script=ci-inputs/apply-phase-a.sh.gz.b64"
+            echo "phase_b_patch=ci-inputs/phase-b-patch.tar.gz.b64"
             echo "build_command=gradle :app:assembleDebug :app:testDebugUnitTest --no-daemon --stacktrace --continue"
           } > build-evidence/BUILD_CONTEXT.txt
 
