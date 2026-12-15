@@ -12,6 +12,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
+      - name: Cache Gradle, Maven, and Robolectric artifacts
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.m2/repository
+          key: room-v1-${{ runner.os }}-${{ hashFiles('.github/workflows/temp-room-v1-instrumentation.yml') }}-robolectric-15-v1
+          restore-keys: |
+            room-v1-${{ runner.os }}-
       - name: Checkout immutable V9 baseline
         uses: actions/checkout@v4
         with:
@@ -544,7 +554,7 @@ jobs:
           gradle-version: "8.11.1"
       - name: Run Room V1 descriptive tests on JVM with Robolectric
         shell: bash
-        run: gradle -p room-v1-harness :app:testDebugUnitTest --no-daemon --stacktrace
+        run: gradle -p room-v1-harness :app:testDebugUnitTest --no-daemon --max-workers=2 --stacktrace
       - name: Upload Room V1 test reports
         if: always()
         uses: actions/upload-artifact@v4
