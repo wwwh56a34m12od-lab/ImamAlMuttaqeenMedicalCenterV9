@@ -25,7 +25,7 @@ jobs:
           archive = pathlib.Path("ImamAlMuttaqeenMedicalCenterV9_FULL.zip.zip")
           expected = "7f662923592cf30fffbd3a233cee5d85b426dfe4"
           raw = archive.read_bytes()
-          actual = hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\\0" + raw).hexdigest()
+          actual = hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest()
           if actual != expected:
               raise SystemExit(f"Archive SHA-1 mismatch: {actual}")
           wanted = {
