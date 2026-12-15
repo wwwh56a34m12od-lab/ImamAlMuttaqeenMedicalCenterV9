@@ -1,0 +1,47 @@
+name: Temporary Room V1 source inspection
+on:
+  push:
+    branches:
+      - temp/v9-room-v1-extract-2026-12-15
+    paths:
+      - ".github/workflows/temp-room-v1-test-harness.yml"
+permissions:
+  contents: read
+jobs:
+  inspect-source:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout immutable V9 baseline
+        uses: actions/checkout@v4
+        with:
+          ref: 25967ca824acc662182e43fb9547c5fb67350615
+          persist-credentials: false
+      - name: Verify and extract original project archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, pathlib, zipfile
+          archive = pathlib.Path("ImamAlMuttaqeenMedicalCenterV9_FULL.zip.zip")
+          raw = archive.read_bytes()
+          expected = "7f662923592cf30fffbd3a233cee5d85b426dfe4"
+          actual = hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\\0" + raw).hexdigest()
+          if actual != expected:
+              raise SystemExit(f"Baseline archive blob mismatch: {actual}")
+          with zipfile.ZipFile(archive) as z:
+              z.extractall("room-v1-source")
+          root = pathlib.Path("room-v1-source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9")
+          required = ["gradlew", "settings.gradle.kts", "build.gradle.kts", "app/build.gradle.kts"]
+          missing = [p for p in required if not (root / p).exists()]
+          if missing:
+              raise SystemExit(f"Project structure incomplete: {missing}")
+          print(f"Verified source root: {root}")
+          print(f"Archive entries: {len(z.infolist())}")
+          PY
+      - name: Publish exact extracted source for test-harness review
+        uses: actions/upload-artifact@v4
+        with:
+          name: v9-room-v1-full-source-inspection
+          path: room-v1-source/
+          if-no-files-found: error
+          retention-days: 1
