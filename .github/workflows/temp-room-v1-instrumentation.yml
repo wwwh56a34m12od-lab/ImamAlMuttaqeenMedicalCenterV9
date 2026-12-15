@@ -47,7 +47,13 @@ jobs:
           cp "$SRC/data/local/entity/"*.kt "$DST/data/local/entity/"
           cp "$SRC/data/local/AppContainer.kt" "$DST/data/local/"
           cp "$SRC/core/security/PasswordHasher.kt" "$DST/core/security/"
+          # Align only the isolated test harness with the real repair-patch DAO API.
+          cp "repair-patches/LabDao.kt" "$DST/data/local/dao/LabDao.kt"
           cp "repair-patches/LabRepository.kt" "$DST/data/repository/"
+          grep -q "suspend fun getTestByCode(code: String): LabTestEntity?" "$DST/data/local/dao/LabDao.kt"
+          grep -q "suspend fun insertResultIfAbsent(result: LabResultEntity): Long?" "$DST/data/local/dao/LabDao.kt"
+          grep -q "if (getResultsForOrderItem(result.orderItemId).isNotEmpty()) return null" "$DST/data/local/dao/LabDao.kt"
+          echo "Verified typed DAO methods and transactional duplicate guard in harness."
           cat > "$DST/data/repository/RepositoryFactory.kt" <<'EOF'
           package com.imam.muttaqeen.v9.data.repository
           import com.imam.muttaqeen.v9.data.local.AppDatabase
@@ -316,17 +322,21 @@ jobs:
                   assertNotEquals(directFirstId, directSecondId)
                   assertEquals(2, directRows.size)
                   assertNotNull(directRows.firstOrNull())
-                  println("ROOM_V1_ADD_RESULT count=${directRows.size}; firstOrNullPresent=${directRows.firstOrNull() != null}")
+                  val directStatus = lab.getOrderItems(orderId).first { it.id == directItemId }.status
+                  println("ROOM_V1_ADD_RESULT count=${directRows.size}; firstOrNullText=${directRows.firstOrNull()?.textValue}; itemStatus=${directStatus}")
 
                   val guardedItemId = items[1]
                   val guardedFirstId = repository.addResultIfAbsent(LabResultEntity(orderItemId = guardedItemId, testId = testId, textValue = "first"))
+                  val statusAfterFirstGuardedInsert = lab.getOrderItems(orderId).first { it.id == guardedItemId }.status
                   val guardedSecondId = repository.addResultIfAbsent(LabResultEntity(orderItemId = guardedItemId, testId = testId, textValue = "second"))
                   val guardedRows = repository.getResultsForOrderItem(guardedItemId)
+                  val statusAfterSecondGuardedInsert = lab.getOrderItems(orderId).first { it.id == guardedItemId }.status
                   assertNotNull(guardedFirstId)
                   assertNull(guardedSecondId)
                   assertEquals(1, guardedRows.size)
-                  assertEquals("completed", lab.getOrderItems(orderId).first { it.id == guardedItemId }.status)
-                  println("ROOM_V1_ADD_RESULT_IF_ABSENT count=${guardedRows.size}; secondInsert=$guardedSecondId; itemStatus=completed")
+                  assertEquals("completed", statusAfterFirstGuardedInsert)
+                  assertEquals("completed", statusAfterSecondGuardedInsert)
+                  println("ROOM_V1_ADD_RESULT_IF_ABSENT count=${guardedRows.size}; firstOrNullText=${guardedRows.firstOrNull()?.textValue}; firstInsertId=${guardedFirstId}; secondInsert=${guardedSecondId}; itemStatusAfterFirst=${statusAfterFirstGuardedInsert}; itemStatusAfterSecond=${statusAfterSecondGuardedInsert}")
               }
 
               @Test fun patientAndVisitReplaceOperationsExposeRestrictAndCascadeEffects() = runBlocking {
