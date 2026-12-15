@@ -42,11 +42,44 @@ jobs:
           mkdir -p "$DST/data/local" "$DST/data/repository" "$DST/core/security"
           cp "$SRC/data/local/AppDatabase.kt" "$DST/data/local/"
           cp "$SRC/data/local/TypeConverters.kt" "$DST/data/local/"
-          cp "$SRC/data/local/dao/"*.kt "$DST/data/local/dao/" 2>/dev/null || { mkdir -p "$DST/data/local/dao"; cp "$SRC/data/local/dao/"*.kt "$DST/data/local/dao/"; }
-          cp "$SRC/data/local/entity/"*.kt "$DST/data/local/entity/" 2>/dev/null || { mkdir -p "$DST/data/local/entity"; cp "$SRC/data/local/entity/"*.kt "$DST/data/local/entity/"; }
+          mkdir -p "$DST/data/local/dao" "$DST/data/local/entity"
+          cp "$SRC/data/local/dao/UserDao.kt" "$SRC/data/local/dao/PatientDao.kt" "$SRC/data/local/dao/VisitDao.kt" "$SRC/data/local/dao/LabDao.kt" "$DST/data/local/dao/"
+          cp "$SRC/data/local/entity/"*.kt "$DST/data/local/entity/"
           cp "$SRC/data/local/AppContainer.kt" "$DST/data/local/"
-          cp "$SRC/data/repository/"*.kt "$DST/data/repository/"
           cp "$SRC/core/security/PasswordHasher.kt" "$DST/core/security/"
+          cat > "$DST/data/repository/RepositoryFactory.kt" <<'EOF'
+          package com.imam.muttaqeen.v9.data.repository
+          import com.imam.muttaqeen.v9.data.local.AppDatabase
+          class RepositoryFactory(database: AppDatabase)
+          EOF
+          python3 - <<'PY'
+          import pathlib, re
+          base = pathlib.Path("room-v1-harness/app/src/main/java/com/imam/muttaqeen/v9/data/local")
+          db = base / "AppDatabase.kt"
+          text = db.read_text()
+          keep = {"userDao", "patientDao", "visitDao", "labDao"}
+          text = re.sub(
+              r"^\\s*abstract fun (\\w+)\\(\\): [^\\n]+\\n",
+              lambda m: m.group(0) if m.group(1) in keep else "",
+              text,
+              flags=re.M,
+          )
+          if any(f"abstract fun {name}()" not in text for name in keep):
+              raise SystemExit("Required target DAO accessors missing from harness AppDatabase")
+          db.write_text(text)
+          converters = base / "TypeConverters.kt"
+          text = converters.read_text()
+          text = re.sub(
+              r"\\s*@TypeConverter\\s+fun fromTimestamp\\(value: Long\\?\\): Long\\? = value\\s+@TypeConverter\\s+fun toTimestamp\\(value: Long\\?\\): Long\\? = value\\s*",
+              "\\n",
+              text,
+          )
+          if "fromTimestamp" in text or "toTimestamp" in text:
+              raise SystemExit("No-op Long identity converters were not removed from test harness")
+          converters.write_text(text)
+          print("Harness scope: complete V1 entity list; User/Patient/Visit/Lab DAOs only.")
+          print("Harness-only converter adjustment: removed redundant Long-to-Long identity converters; LocalDate converters retained.")
+          PY
           mkdir -p room-v1-harness/app/src/main
           cat > room-v1-harness/settings.gradle.kts <<'EOF'
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
