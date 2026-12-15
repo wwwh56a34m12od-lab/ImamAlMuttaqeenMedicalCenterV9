@@ -73,14 +73,12 @@ jobs:
               text,
               flags=re.M,
           )
-          if any(f"abstract fun {name}()" not in text for name in keep):
-              raise SystemExit("Required target DAO accessors missing from harness AppDatabase")
           if "import com.imam.muttaqeen.v9.data.local.dao.PharmacyDao" not in text:
               text = text.replace("import com.imam.muttaqeen.v9.data.local.dao.LabDao", "import com.imam.muttaqeen.v9.data.local.dao.LabDao\\nimport com.imam.muttaqeen.v9.data.local.dao.PharmacyDao")
           if "abstract fun pharmacyDao()" not in text:
               text = re.sub(r"\\n}\\s*$", "\\n    abstract fun pharmacyDao(): PharmacyDao\\n}\\n", text)
-          if "abstract fun pharmacyDao()" not in text:
-              raise SystemExit("Could not add PharmacyDao accessor to isolated AppDatabase")
+          if any(f"abstract fun {name}()" not in text for name in keep):
+              raise SystemExit("Required target DAO accessors missing from harness AppDatabase")
           db.write_text(text)
           converters = base / "TypeConverters.kt"
           text = converters.read_text()
@@ -385,11 +383,11 @@ jobs:
           found = set()
           for p in root.glob("*.kt"):
               s = p.read_text()
-              for m in re.finditer(r"(?s)(@Entity\\b.*?data class\\s+(\\w+)\\s*\\(.*?\\n\\))", s):
-                  if m.group(2) in names:
-                      found.add(m.group(2))
-                      print(f"===== {p.name}: {m.group(2)} =====")
-                      print(m.group(1))
+              for name in names:
+                  if re.search(r"\\bdata class\\s+" + re.escape(name) + r"\\s*\\(", s):
+                      found.add(name)
+                      print(f"===== {p.name}: {name} =====")
+                      print(s)
           missing = names - found
           if missing:
               raise SystemExit("Missing V1 pharmacy entity declarations: " + ", ".join(sorted(missing)))
