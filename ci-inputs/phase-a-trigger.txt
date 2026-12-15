@@ -1,0 +1,1 @@
+Phase A workflow activation marker. The actual patch is apply-phase-a.sh.gz.b64.
