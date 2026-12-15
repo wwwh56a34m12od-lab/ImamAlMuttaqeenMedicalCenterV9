@@ -45,6 +45,59 @@ jobs:
           print(f"V9_ARCHIVE_GIT_BLOB_SHA1={actual}")
           PY
 
+      - name: Inspect and repair extracted English resource Unicode
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROJECT="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9"
+          python3 - <<'PY'
+          import difflib, pathlib, re, sys
+          project = pathlib.Path("source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9")
+          target = project / "app/src/main/res/values-en/strings.xml"
+          if not target.is_file():
+              raise SystemExit(f"RESOURCE_FILE_MISSING={target}")
+          before = target.read_text(encoding="utf-8")
+          lines = before.splitlines()
+          print("=== RESOURCE CONTEXT BEFORE: values-en/strings.xml ===")
+          for i in range(max(1, 4-3), min(len(lines), 4+5)+1):
+              print(f"{i}: {lines[i-1]}")
+          key_line = next((i for i, line in enumerate(lines, 1) if 'name="health_office_sanaa"' in line or "name='health_office_sanaa'" in line), None)
+          if key_line:
+              print(f"=== health_office_sanaa context (line {key_line}) ===")
+              for i in range(max(1, key_line-2), min(len(lines), key_line+2)+1):
+                  print(f"{i}: {lines[i-1]}")
+          invalid_re = re.compile(r"\\u(?![0-9a-fA-F]{4})")
+          print("=== INVALID \\u ESCAPE SCAN: all res/values*/strings.xml ===")
+          scan_count = 0
+          for path in sorted((project / "app/src/main/res").glob("values*/strings.xml")):
+              content = path.read_text(encoding="utf-8")
+              for number, line in enumerate(content.splitlines(), 1):
+                  for match in invalid_re.finditer(line):
+                      scan_count += 1
+                      print(f"INVALID_UNICODE_ESCAPE file={path.relative_to(project)} line={number} column={match.start()+1} text={line}")
+          print(f"INVALID_UNICODE_ESCAPE_COUNT={scan_count}")
+          pattern = re.compile(r'(<string\\b(?=[^>]*\\bname=["\\\']health_office_sanaa["\\\'])[^>]*>)(.*?)(</string\\s*>)', re.DOTALL)
+          updated, count = pattern.subn(lambda m: m.group(1) + "Sana&#39;a Health Office" + m.group(3), before, count=1)
+          if count != 1:
+              raise SystemExit(f"EXPECTED_ONE_health_office_sanaa_STRING_FOUND={count}")
+          if invalid_re.search(updated):
+              remaining = [f"{i}:{line}" for i, line in enumerate(updated.splitlines(), 1) if invalid_re.search(line)]
+              print("INVALID_ESCAPES_REMAINING_IN_TARGET=" + " | ".join(remaining))
+          target.write_text(updated, encoding="utf-8")
+          print("=== RESOURCE CONTEXT AFTER: values-en/strings.xml ===")
+          after_lines = updated.splitlines()
+          after_key = next(i for i, line in enumerate(after_lines, 1) if 'name="health_office_sanaa"' in line or "name='health_office_sanaa'" in line)
+          for i in range(max(1, after_key-2), min(len(after_lines), after_key+2)+1):
+              print(f"{i}: {after_lines[i-1]}")
+          diff = "".join(difflib.unified_diff(before.splitlines(True), updated.splitlines(True), fromfile="a/app/src/main/res/values-en/strings.xml", tofile="b/app/src/main/res/values-en/strings.xml"))
+          pathlib.Path("resource-repair.diff").write_text(diff, encoding="utf-8")
+          print("=== ACTUAL RESOURCE DIFF ===")
+          print(diff, end="")
+          if not diff:
+              raise SystemExit("RESOURCE_DIFF_EMPTY")
+          print("RESOURCE_REPAIR=PASS")
+          PY
+
       - name: Overlay the four reviewed source files at their real app paths
         shell: bash
         run: |
