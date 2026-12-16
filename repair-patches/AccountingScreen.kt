@@ -386,7 +386,7 @@ private fun internalReceiptHtml(
     accountName: String,
     notes: String,
 ): String = """
-    <h2 style="text-align:center;margin:8px 0">إيصال استلام داخلي - Internal Receipt</h2>
+    <div style="border:2px solid #16799a;border-radius:10px;padding:12px"><h2 style="text-align:center;margin:8px 0">إيصال استلام داخلي - Internal Receipt</h2>
     <p style="text-align:center;border-bottom:1px solid #347b91;padding-bottom:8px">رقم الإيصال: <b>#${htmlEscape(receiptNumber)}</b> &nbsp; | &nbsp; التاريخ: <b>${htmlEscape(date)}</b></p>
     <table>
       <tr><th>اسم المريض</th><td>${htmlEscape(patientName)}</td></tr>
@@ -400,7 +400,7 @@ private fun internalReceiptHtml(
       <tr><td style="height:62px;text-align:center">توقيع المستلم<br>________________________</td>
           <td style="text-align:center">توقيع المحاسب<br>________________________</td></tr>
     </table>
-    <p style="text-align:center;font-size:9pt;background:#e5f0f5;padding:7px;margin-top:14px">هذا إيصال داخلي غير رسمي - للاستخدام الإداري فقط</p>
+    <p style="text-align:center;font-size:9pt;background:#e5f0f5;padding:7px;margin-top:14px">هذا إيصال داخلي غير رسمي - للاستخدام الإداري فقط</p></div>
 """.trimIndent()
 
 private fun money(value: Double): String = String.format(Locale.US, "%.2f", value)
