@@ -460,13 +460,15 @@ jobs:
           SRC="$PROJECT/app/src/main/java/com/imam/muttaqeen/v9"
           DEST="$GITHUB_WORKSPACE/build-evidence/source"
           mkdir -p "$DEST"
-          (
-            cd "$SRC"
-            find . -type f | grep -E '(^|/)(LoginScreen[.]kt|AppDatabase[.]kt|ServiceLocator[.]kt|ImamMedicalApp[.]kt|MedicalComponents[.]kt|SettingsScreen[.]kt|[^/]*Radiology[^/]*)$' | while IFS= read -r f; do
-              mkdir -p "$DEST/$(dirname "$f")"
-              cp "$f" "$DEST/$f"
-            done
-          )
+          test -d "$SRC"
+          find "$SRC" -type f | grep -E '(^|/)(LoginScreen[.]kt|AppDatabase[.]kt|ServiceLocator[.]kt|ImamMedicalApp[.]kt|MedicalComponents[.]kt|SettingsScreen[.]kt|[^/]*Radiology[^/]*)$' | while IFS= read -r f; do
+            rel="${f#$SRC/}"
+            mkdir -p "$DEST/$(dirname "$rel")"
+            cp "$f" "$DEST/$rel"
+          done
+          AUDIT_COUNT=$(find "$DEST" -type f | wc -l | tr -d " ")
+          echo "SOURCE_AUDIT_FILES=$AUDIT_COUNT" >> build-evidence/BUILD_CONTEXT.txt
+          test "$AUDIT_COUNT" -ge 4
           echo "SOURCE_AUDIT_FILES=$(find "$DEST" -type f | wc -l | tr -d ' ')" >> build-evidence/BUILD_CONTEXT.txt
           if test -f "$HOME/.android/debug.keystore"; then
             echo "DEBUG_SIGNING_CERT_SHA256=$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey 2>/dev/null | awk '/SHA256:/{print $2; exit}')" >> build-evidence/BUILD_CONTEXT.txt
