@@ -271,7 +271,7 @@ jobs:
           PROJECT="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9"
           python3 ci-inputs/repair-phase-b-pharmacy-overload.py "$PROJECT"
 
-      - name: Increase V9 Android version for the next update
+      - name: Set verified V9 Android version 9.0.1 (versionCode 10)
         shell: bash
         run: |
           set -euo pipefail
