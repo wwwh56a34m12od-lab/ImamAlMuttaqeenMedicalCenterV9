@@ -380,6 +380,24 @@ jobs:
           restore-keys: |
             v9-full-build-${{ runner.os }}-
 
+      - name: Verify version inputs before APK build
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path("source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/build.gradle.kts")
+          s = p.read_text(encoding="utf-8")
+          s, a = re.subn(r'versionCode\\s*=\\s*\\d+', 'versionCode = 10', s, count=1)
+          s, b = re.subn(r'versionName\\s*=\\s*"[^"]+"', 'versionName = "9.0.1"', s, count=1)
+          if a != 1 or b != 1:
+              raise SystemExit("V9_VERSION_INPUT_NOT_UNIQUE")
+          p.write_text(s, encoding="utf-8")
+          print("V9_VERSION_INPUT_CODE=10")
+          print("V9_VERSION_INPUT_NAME=9.0.1")
+          PY
+
       - name: Build complete APK and compile/run unit tests
         id: gradle-build
         working-directory: source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9
@@ -400,7 +418,7 @@ jobs:
               if n <= 15 or "health_office_sanaa" in line or any(ch in line for ch in ["'", '"', "–", "—", "-", "\\\\"]):
                   print(f"AAPT_INPUT_LINE_{n}={line!r}")
           PY
-          gradle :app:assembleDebug :app:testDebugUnitTest --no-daemon --stacktrace --continue 2>&1 | tee "$GITHUB_WORKSPACE/full-build.log"
+          gradle clean :app:assembleDebug :app:testDebugUnitTest --no-daemon --no-build-cache --stacktrace --continue 2>&1 | tee "$GITHUB_WORKSPACE/full-build.log"
           result=${PIPESTATUS[0]}
           echo "GRADLE_EXIT_CODE=$result" | tee -a "$GITHUB_WORKSPACE/full-build.log"
           exit "$result"
