@@ -193,6 +193,7 @@ jobs:
           fake_vector = root / "drawable/ic_center_logo.xml"
           assert logo.is_file() and logo.stat().st_size > 5000, "ORIGINAL_CENTER_LOGO_JPEG_MISSING"
           assert logo.read_bytes().startswith(bytes.fromhex("ffd8ff")), "ORIGINAL_CENTER_LOGO_NOT_JPEG"
+          assert hashlib.sha256(logo.read_bytes()).hexdigest() == "8404c9a786f6b59dfd4cf409db61a5545babf03337d8e29fe547cc4cbadf334f", "ORIGINAL_CENTER_LOGO_HASH_MISMATCH"
           if fake_vector.exists():
               fake_vector.unlink()
           print("ORIGINAL_CENTER_LOGO_SHA256=" + hashlib.sha256(logo.read_bytes()).hexdigest())
