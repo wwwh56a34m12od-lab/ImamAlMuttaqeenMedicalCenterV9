@@ -188,6 +188,7 @@ jobs:
           import hashlib, base64
           root = Path("source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/src/main/res")
           logo = root / "drawable-nodpi/ic_center_logo.jpg"
+          logo.parent.mkdir(parents=True, exist_ok=True)
           encoded = Path("ci-inputs/original-center-logo.jpg.b64")
           logo.write_bytes(base64.b64decode(encoded.read_text(encoding="ascii").strip(), validate=True))
           fake_vector = root / "drawable/ic_center_logo.xml"
