@@ -182,7 +182,7 @@ jobs:
         run: |
           set -euo pipefail
           PROJECT="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9"
-          install -D ci-inputs/original-center-logo.png "$PROJECT/app/src/main/res/drawable-nodpi/ic_center_logo.png"
+          install -D ci-inputs/original-center-logo.jpg "$PROJECT/app/src/main/res/drawable-nodpi/ic_center_logo.jpg"
           python3 - "$PROJECT/app/src/main/java/com/imam/muttaqeen/v9/feature/authentication/LoginScreen.kt" <<'PY'
           import pathlib, sys
           p = pathlib.Path(sys.argv[1])
@@ -212,7 +212,7 @@ jobs:
           print("ORIGINAL_LOGO_RESOURCE_INSTALLED=PASS")
           print("LOGIN_SCREEN_LOGO_REFERENCE=" + str("R.drawable.ic_center_logo" in s))
           PY
-          test -s "$PROJECT/app/src/main/res/drawable-nodpi/ic_center_logo.png"
+          test -s "$PROJECT/app/src/main/res/drawable-nodpi/ic_center_logo.jpg"
           grep -q 'R.drawable.ic_center_logo' "$PROJECT/app/src/main/java/com/imam/muttaqeen/v9/feature/authentication/LoginScreen.kt"
           echo "ORIGINAL_CENTER_LOGO_INTEGRATION=PASS"
 

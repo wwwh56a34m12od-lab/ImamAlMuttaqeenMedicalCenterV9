@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 PROJECT="$1"
-install -D ci-inputs/original-center-logo.png "$PROJECT/app/src/main/res/drawable-nodpi/ic_center_logo.png"
+install -D ci-inputs/original-center-logo.jpg "$PROJECT/app/src/main/res/drawable-nodpi/ic_center_logo.jpg"
 python3 - "$PROJECT/app/src/main/java/com/imam/muttaqeen/v9/feature/authentication/LoginScreen.kt" <<'PY'
 import pathlib, sys
 p = pathlib.Path(sys.argv[1])
@@ -29,6 +29,6 @@ for imp in [
         s = s.replace("package com.imam.muttaqeen.v9.feature.authentication\n", "package com.imam.muttaqeen.v9.feature.authentication\n\n" + imp + "\n", 1)
 p.write_text(s, encoding="utf-8")
 PY
-test -s "$PROJECT/app/src/main/res/drawable-nodpi/ic_center_logo.png"
+test -s "$PROJECT/app/src/main/res/drawable-nodpi/ic_center_logo.jpg"
 grep -q 'R.drawable.ic_center_logo' "$PROJECT/app/src/main/java/com/imam/muttaqeen/v9/feature/authentication/LoginScreen.kt"
 echo "ORIGINAL_CENTER_LOGO_INTEGRATION=PASS"
