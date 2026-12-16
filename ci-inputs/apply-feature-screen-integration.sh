@@ -160,3 +160,5 @@ for route in ['dictionary','laboratory','radiology','pharmacy','inventory','acco
 p.write_text(s,encoding="utf-8")
 print("FEATURE_NAVIGATION_OVERLAY=PASS")
 PY
+
+echo "V9_FEATURE_INTEGRATION_SCRIPT=PASS"
