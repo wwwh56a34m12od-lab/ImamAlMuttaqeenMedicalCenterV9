@@ -132,6 +132,11 @@ grep -q "lab.recordResult" "$LAB_SCREEN"
 grep -q "unitOptionsFor" "$LAB_SCREEN"
 grep -q 'code="STOOL-ASCARIS"' "$LAB_REPO"
 grep -q 'code="URINE-RBC"' "$LAB_REPO"
+for code in CBC-BT DIFF-NEUT CHEM-ALP SERO-WIDAL-O STOOL-ASCARIS URINE-RBC; do
+  grep -q "code=\"$code\"" "$LAB_REPO"
+done
+grep -q "PrintHelper.printHtml" "$LAB_SCREEN"
+grep -q "WebView" "$ROOT/repair-patches/PrintHelper.kt"
 echo "LAB_RESULT_ENTRY_UNITS_AND_FULL_CATALOG=PASS"
 NAV="$BASE/com/imam/muttaqeen/v9/core/navigation/NavHost.kt"
 python3 - "$NAV" <<'PY'
