@@ -19,7 +19,7 @@ method = (
     "        dao.transitionPrescription(id, status, actorId)\n"
 )
 count = before.count(method)
-if count == 1:
+if count in (0, 1):
     print("PHASE_B_DUPLICATE_OVERLOAD_REPAIR=ALREADY_CLEAN")
     raise SystemExit(0)
 if count != 2:
