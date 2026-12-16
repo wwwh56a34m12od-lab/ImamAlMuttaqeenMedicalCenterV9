@@ -333,9 +333,6 @@ jobs:
           cp kotlin-source-repair.diff build-evidence/ 2>/dev/null
           cp phase-a-source.diff build-evidence/ 2>/dev/null
           cp phase-b-source.diff build-evidence/ 2>/dev/null
-          if test -f "$HOME/.android/debug.keystore"; then
-            echo "DEBUG_SIGNING_CERT_SHA256=$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey 2>/dev/null | awk '/SHA256:/{print $2; exit}')" >> build-evidence/BUILD_CONTEXT.txt
-          fi
           find "$PROJECT/app/build/reports" "$PROJECT/app/build/test-results" "$PROJECT/app/build/outputs/apk" -type f -print 2>/dev/null | while read -r f; do
             rel="${f#$PROJECT/}"
             mkdir -p "build-evidence/$(dirname "$rel")"
@@ -350,6 +347,9 @@ jobs:
             echo "phase_b_patch=ci-inputs/phase-b-patch.tar.gz.b64"
             echo "build_command=gradle :app:assembleDebug :app:testDebugUnitTest --no-daemon --stacktrace --continue"
           } > build-evidence/BUILD_CONTEXT.txt
+          if test -f "$HOME/.android/debug.keystore"; then
+            echo "DEBUG_SIGNING_CERT_SHA256=$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey 2>/dev/null | awk '/SHA256:/{print $2; exit}')" >> build-evidence/BUILD_CONTEXT.txt
+          fi
 
       - name: Upload complete build logs, reports, test results, and APK if produced
         if: always()
