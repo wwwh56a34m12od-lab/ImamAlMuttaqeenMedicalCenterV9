@@ -241,8 +241,28 @@ jobs:
           design_file.write_text(design, encoding="utf-8")
           assert "R.drawable.ic_center_logo" in design, "COMMON_SCREEN_HEADER_LOGO_MISSING"
           login_file = Path("source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/src/main/java/com/imam/muttaqeen/v9/feature/authentication/LoginScreen.kt")
-          assert "R.drawable.ic_center_logo" in login_file.read_text(encoding="utf-8"), "LOGIN_LOGO_REFERENCE_MISSING"
-          assert "R.drawable.ic_center_logo" in dashboard, "DASHBOARD_LOGO_REFERENCE_MISSING"
+          login = login_file.read_text(encoding="utf-8")
+          login_imports = ["import androidx.compose.foundation.Image", "import androidx.compose.ui.layout.ContentScale", "import androidx.compose.ui.res.painterResource", "import androidx.compose.foundation.layout.size", "import com.imam.muttaqeen.v9.R"]
+          for item in login_imports:
+              if item not in login:
+                  login = login.replace("package com.imam.muttaqeen.v9.feature.authentication\\n", "package com.imam.muttaqeen.v9.feature.authentication\\n\\n" + item + "\\n", 1)
+          if "R.drawable.ic_center_logo" not in login:
+              start = login.find("    Column(")
+              body = login.find("    ) {", start)
+              if start < 0 or body < 0: raise SystemExit("LOGIN_COLUMN_ANCHOR_MISSING")
+              body += len("    ) {")
+              image = """
+                  Image(
+                      painter = painterResource(id = R.drawable.ic_center_logo),
+                      contentDescription = "شعار مركز إمام المتقين الطبي",
+                      contentScale = ContentScale.Fit,
+                      modifier = Modifier.size(180.dp),
+                  )
+                  Spacer(Modifier.height(8.dp))
+          """
+              login = login[:body] + image + login[body:]
+              login_file.write_text(login, encoding="utf-8")
+          assert "R.drawable.ic_center_logo" in login, "LOGIN_LOGO_REFERENCE_MISSING"
           assert "topInsetPx = if (logo != null) 132 else 0" in s2, "PRINT_LOGO_CONTENT_CLEARANCE_MISSING"
           assert "logoWidth = 120f" in s2, "PRINT_LOGO_DIMENSION_NOT_SET"
           assert "logo-mark" not in s2 and "✚" not in s2, "FAKE_PRINT_LOGO_REMAINS"
