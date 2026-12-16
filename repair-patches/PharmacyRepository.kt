@@ -85,6 +85,33 @@ class PharmacyRepository(private val dao: PharmacyDao) {
     suspend fun getDispensedQuantity(prescriptionItemId: Long): Double =
         dao.getDispensedQuantity(prescriptionItemId)
 
+    /**
+     * Dispense the remaining prescribed quantity from one unexpired batch with
+     * sufficient stock. The DAO validates prescription state, expiry and stock
+     * and performs the decrement plus audit insert in one Room transaction.
+     */
+    suspend fun dispensePrescriptionItemFromValidBatches(
+        prescriptionItemId: Long,
+        actorId: Long? = null,
+    ): Boolean {
+        if (prescriptionItemId <= 0L) return false
+        val context = dao.getDispenseContext(prescriptionItemId) ?: return false
+        val remaining = context.prescribedQuantity - dao.getDispensedQuantity(prescriptionItemId)
+        if (!remaining.isFinite() || remaining <= 0.000001) return false
+        val now = System.currentTimeMillis()
+        val batch = dao.getValidBatches(context.medicineId, now)
+            .firstOrNull { it.expiryDate > now && it.quantity + 0.000001 >= remaining }
+            ?: return false
+        return try {
+            dao.dispenseItemFromBatch(prescriptionItemId, batch.id, remaining, actorId)
+            true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     suspend fun getMovements(medicineId: Long) = dao.getMovements(medicineId)
 
     /** Returns a typed outcome; cancellation is never swallowed. The DAO owns the transaction. */
