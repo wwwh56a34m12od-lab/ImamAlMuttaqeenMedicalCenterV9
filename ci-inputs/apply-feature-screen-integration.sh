@@ -46,6 +46,87 @@ if old not in s:
 p.write_text(s.replace(old, new, 1), encoding="utf-8")
 print("LAB_SELECTED_UNIT_SNAPSHOT=PASS")
 PY
+python3 - "$LAB_REPO" <<'PY'
+from pathlib import Path
+import sys
+p = Path(sys.argv[1])
+s = p.read_text(encoding="utf-8")
+anchor = '            LabTestEntity(code="FERRITIN", nameAr="الفيريتين", nameEn="Ferritin", sampleType="serum", unit="ng/mL"),'
+extra = '''
+            LabTestEntity(code="CBC-PCV", nameAr="حجم الخلايا المرصوصة", nameEn="Packed Cell Volume", sampleType="EDTA whole blood", unit="%"),
+            LabTestEntity(code="CBC-BT", nameAr="زمن النزف", nameEn="Bleeding Time", sampleType="whole blood", unit="min"),
+            LabTestEntity(code="CBC-CT", nameAr="زمن التخثر", nameEn="Clotting Time", sampleType="whole blood", unit="min"),
+            LabTestEntity(code="CBC-SICKLE", nameAr="اختبار الخلايا المنجلية", nameEn="Sickle Cell Test", sampleType="EDTA whole blood", unit="", resultDisplayMode="qualitative"),
+            LabTestEntity(code="DIFF-NEUT", nameAr="العدلات", nameEn="Neutrophils", sampleType="EDTA whole blood", unit="%"),
+            LabTestEntity(code="DIFF-LYMPH", nameAr="الخلايا اللمفاوية", nameEn="Lymphocytes", sampleType="EDTA whole blood", unit="%"),
+            LabTestEntity(code="DIFF-MONO", nameAr="الخلايا الوحيدة", nameEn="Monocytes", sampleType="EDTA whole blood", unit="%"),
+            LabTestEntity(code="DIFF-EOS", nameAr="الحمضات", nameEn="Eosinophils", sampleType="EDTA whole blood", unit="%"),
+            LabTestEntity(code="DIFF-BASO", nameAr="القعدات", nameEn="Basophils", sampleType="EDTA whole blood", unit="%"),
+            LabTestEntity(code="DIFF-MPV", nameAr="متوسط حجم الصفائح", nameEn="Mean Platelet Volume", sampleType="EDTA whole blood", unit="fL"),
+            LabTestEntity(code="CHEM-BILT", nameAr="البيليروبين الكلي", nameEn="Total Bilirubin", sampleType="serum", unit="mg/dL"),
+            LabTestEntity(code="CHEM-BILD", nameAr="البيليروبين المباشر", nameEn="Direct Bilirubin", sampleType="serum", unit="mg/dL"),
+            LabTestEntity(code="CHEM-ALP", nameAr="الفوسفاتاز القلوي", nameEn="Alkaline Phosphatase", sampleType="serum", unit="U/L"),
+            LabTestEntity(code="CHEM-TP", nameAr="البروتين الكلي", nameEn="Total Protein", sampleType="serum", unit="g/dL"),
+            LabTestEntity(code="CHEM-ALB", nameAr="الألبومين", nameEn="Albumin", sampleType="serum", unit="g/dL"),
+            LabTestEntity(code="CHEM-PHOS", nameAr="الفوسفور", nameEn="Phosphorus", sampleType="serum", unit="mg/dL"),
+            LabTestEntity(code="SERO-WIDAL-O", nameAr="تفاعل ويدال - سالمونيلا O", nameEn="Widal Salmonella Typhi O", sampleType="serum", unit="titre", resultDisplayMode="qualitative"),
+            LabTestEntity(code="SERO-WIDAL-H", nameAr="تفاعل ويدال - سالمونيلا H", nameEn="Widal Salmonella Typhi H", sampleType="serum", unit="titre", resultDisplayMode="qualitative"),
+            LabTestEntity(code="SERO-PARA-A", nameAr="تفاعل ويدال - بارا A", nameEn="Widal Salmonella Paratyphi A", sampleType="serum", unit="titre", resultDisplayMode="qualitative"),
+            LabTestEntity(code="SERO-PARA-B", nameAr="تفاعل ويدال - بارا B", nameEn="Widal Salmonella Paratyphi B", sampleType="serum", unit="titre", resultDisplayMode="qualitative"),
+            LabTestEntity(code="SERO-BRUC-AB", nameAr="البروسيلا - أبورتس", nameEn="Brucella Abortus", sampleType="serum", unit="titre", resultDisplayMode="qualitative"),
+            LabTestEntity(code="SERO-BRUC-ME", nameAr="البروسيلا - مليتينسيس", nameEn="Brucella Melitensis", sampleType="serum", unit="titre", resultDisplayMode="qualitative"),
+            LabTestEntity(code="SERO-TOXO", nameAr="داء المقوسات", nameEn="Toxoplasmosis", sampleType="serum", unit="IU/mL"),
+            LabTestEntity(code="SERO-FOB", nameAr="الدم الخفي في البراز", nameEn="Fecal Occult Blood", sampleType="stool", unit="", resultDisplayMode="qualitative"),
+            LabTestEntity(code="SERO-PREG", nameAr="اختبار الحمل", nameEn="Pregnancy Test", sampleType="urine/serum", unit="", resultDisplayMode="qualitative"),
+            LabTestEntity(code="STOOL-COLOR", nameAr="لون البراز", nameEn="Stool Colour", sampleType="stool", unit="", resultDisplayMode="text"),
+            LabTestEntity(code="STOOL-CONS", nameAr="قوام البراز", nameEn="Stool Consistency", sampleType="stool", unit="", resultDisplayMode="text"),
+            LabTestEntity(code="STOOL-BLOOD", nameAr="وجود دم بالبراز", nameEn="Stool Blood", sampleType="stool", unit="", resultDisplayMode="qualitative"),
+            LabTestEntity(code="STOOL-MUCUS", nameAr="مخاط بالبراز", nameEn="Stool Mucus", sampleType="stool", unit="", resultDisplayMode="qualitative"),
+            LabTestEntity(code="STOOL-ASCARIS", nameAr="بيوض الإسكارس", nameEn="Ascaris Lumbricoides Ova", sampleType="stool", unit="", resultDisplayMode="qualitative"),
+            LabTestEntity(code="STOOL-HYMEN", nameAr="بيوض هيمينوليبيس نانا", nameEn="Hymenolepis Nana Ova", sampleType="stool", unit="", resultDisplayMode="qualitative"),
+            LabTestEntity(code="STOOL-ANCY", nameAr="بيوض الأنكلستوما", nameEn="Ancylostoma Duodenale Ova", sampleType="stool", unit="", resultDisplayMode="qualitative"),
+            LabTestEntity(code="STOOL-ENTERO", nameAr="بيوض الإنتيروبيوس", nameEn="Enterobius Vermicularis Ova", sampleType="stool", unit="", resultDisplayMode="qualitative"),
+            LabTestEntity(code="STOOL-FASCIOLA", nameAr="بيوض الفاشيولا", nameEn="Fasciola Hepatica", sampleType="stool", unit="", resultDisplayMode="qualitative"),
+            LabTestEntity(code="STOOL-GIARDIA", nameAr="جيارديا لامبليا", nameEn="Giardia Lamblia", sampleType="stool", unit="", resultDisplayMode="qualitative"),
+            LabTestEntity(code="STOOL-SCHISTO", nameAr="بيوض البلهارسيا", nameEn="Schistosoma Mansoni Ova", sampleType="stool", unit="", resultDisplayMode="qualitative"),
+            LabTestEntity(code="STOOL-STRONGY", nameAr="يرقات سترونجيلويدس", nameEn="Strongyloides Stercoralis Larva", sampleType="stool", unit="", resultDisplayMode="qualitative"),
+            LabTestEntity(code="STOOL-TRICH", nameAr="بيوض التريكورس", nameEn="Trichuris Trichiura Ova", sampleType="stool", unit="", resultDisplayMode="qualitative"),
+            LabTestEntity(code="STOOL-TAENIA", nameAr="أنواع التينيا", nameEn="Taenia Species", sampleType="stool", unit="", resultDisplayMode="qualitative"),
+            LabTestEntity(code="STOOL-ENTAMOEBA", nameAr="إنتاميبا هستوليتيكا", nameEn="Entamoeba Histolytica", sampleType="stool", unit="", resultDisplayMode="qualitative"),
+            LabTestEntity(code="STOOL-RBC", nameAr="كريات الدم الحمراء في البراز", nameEn="Stool RBCs", sampleType="stool", unit="/HPF"),
+            LabTestEntity(code="STOOL-PUS", nameAr="خلايا الصديد في البراز", nameEn="Stool Pus Cells", sampleType="stool", unit="/HPF"),
+            LabTestEntity(code="STOOL-FOOD", nameAr="بقايا طعام غير مهضوم", nameEn="Undigested Food", sampleType="stool", unit="", resultDisplayMode="text"),
+            LabTestEntity(code="STOOL-YEAST", nameAr="خلايا الخميرة في البراز", nameEn="Stool Yeast Cells", sampleType="stool", unit="", resultDisplayMode="qualitative"),
+            LabTestEntity(code="STOOL-OTHER", nameAr="ملاحظات أخرى للبراز", nameEn="Other Stool Findings", sampleType="stool", unit="", resultDisplayMode="text"),
+            LabTestEntity(code="URINE-COLOR", nameAr="لون البول", nameEn="Urine Colour", sampleType="urine", unit="", resultDisplayMode="text"),
+            LabTestEntity(code="URINE-APPEAR", nameAr="مظهر البول", nameEn="Urine Appearance", sampleType="urine", unit="", resultDisplayMode="text"),
+            LabTestEntity(code="URINE-PH", nameAr="الرقم الهيدروجيني للبول", nameEn="Urine pH", sampleType="urine", unit=""),
+            LabTestEntity(code="URINE-GLUCOSE", nameAr="الجلوكوز في البول", nameEn="Urine Glucose", sampleType="urine", unit="", resultDisplayMode="qualitative"),
+            LabTestEntity(code="URINE-UROB", nameAr="يوروبيلينوجين البول", nameEn="Urine Urobilinogen", sampleType="urine", unit="mg/dL"),
+            LabTestEntity(code="URINE-SG", nameAr="الكثافة النوعية للبول", nameEn="Urine Specific Gravity", sampleType="urine", unit=""),
+            LabTestEntity(code="URINE-BILI", nameAr="البيليروبين في البول", nameEn="Urine Bilirubin", sampleType="urine", unit="", resultDisplayMode="qualitative"),
+            LabTestEntity(code="URINE-NITRITE", nameAr="النيتريت في البول", nameEn="Urine Nitrites", sampleType="urine", unit="", resultDisplayMode="qualitative"),
+            LabTestEntity(code="URINE-KETONE", nameAr="الأجسام الكيتونية في البول", nameEn="Urine Ketones", sampleType="urine", unit="", resultDisplayMode="qualitative"),
+            LabTestEntity(code="URINE-PROTEIN", nameAr="البروتين في البول", nameEn="Urine Protein", sampleType="urine", unit="", resultDisplayMode="qualitative"),
+            LabTestEntity(code="URINE-BLOOD", nameAr="الدم في البول", nameEn="Urine Blood", sampleType="urine", unit="", resultDisplayMode="qualitative"),
+            LabTestEntity(code="URINE-RBC", nameAr="كريات الدم الحمراء في البول", nameEn="Urine RBCs", sampleType="urine", unit="/HPF"),
+            LabTestEntity(code="URINE-PUS", nameAr="خلايا الصديد في البول", nameEn="Urine Pus Cells", sampleType="urine", unit="/HPF"),
+            LabTestEntity(code="URINE-EPITH", nameAr="الخلايا الطلائية", nameEn="Epithelial Cells", sampleType="urine", unit="/HPF"),
+            LabTestEntity(code="URINE-YEAST", nameAr="خلايا الخميرة في البول", nameEn="Urine Yeast Cells", sampleType="urine", unit="", resultDisplayMode="qualitative"),
+            LabTestEntity(code="URINE-CASTS", nameAr="الأسطوانات البولية", nameEn="Urine Casts", sampleType="urine", unit="", resultDisplayMode="text"),
+            LabTestEntity(code="URINE-CRYSTALS", nameAr="البلورات في البول", nameEn="Urine Crystals", sampleType="urine", unit="", resultDisplayMode="text"),
+            LabTestEntity(code="URINE-BACTERIA", nameAr="البكتيريا في البول", nameEn="Urine Bacteria", sampleType="urine", unit="", resultDisplayMode="qualitative"),
+            LabTestEntity(code="URINE-SCHISTO", nameAr="بيوض البلهارسيا البولية", nameEn="Schistosoma Haematobium Ova", sampleType="urine", unit="", resultDisplayMode="qualitative"),
+            LabTestEntity(code="URINE-TRICH", nameAr="تريكوموناس المهبلية", nameEn="Trichomonas Vaginalis", sampleType="urine", unit="", resultDisplayMode="qualitative"),
+            LabTestEntity(code="URINE-OTHER", nameAr="ملاحظات أخرى للبول", nameEn="Other Urine Findings", sampleType="urine", unit="", resultDisplayMode="text"),
+'''
+if 'code="CBC-MPV"' not in s:
+    if anchor not in s:
+        raise SystemExit("LAB_CATALOG_ANCHOR_MISSING")
+    s = s.replace(anchor, anchor + extra, 1)
+p.write_text(s, encoding="utf-8")
+print("LAB_CATALOG_CBC_CHEMISTRY_SEROLOGY_STOOL_URINE=PASS")
+PY
 NAV="$BASE/com/imam/muttaqeen/v9/core/navigation/NavHost.kt"
 python3 - "$NAV" <<'PY'
 from pathlib import Path
