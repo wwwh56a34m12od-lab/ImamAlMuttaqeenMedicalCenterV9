@@ -462,11 +462,7 @@ jobs:
           mkdir -p "$DEST"
           (
             cd "$SRC"
-            find . -type f \(
-              -name 'LoginScreen.kt' -o -name 'AppDatabase.kt' -o -name 'ServiceLocator.kt' -o \
-              -name 'ImamMedicalApp.kt' -o -name 'MedicalComponents.kt' -o -name 'SettingsScreen.kt' -o \
-              -iname '*Radiology*'
-            \) -print0 | while IFS= read -r -d '' f; do
+            find . -type f | grep -E '(^|/)(LoginScreen[.]kt|AppDatabase[.]kt|ServiceLocator[.]kt|ImamMedicalApp[.]kt|MedicalComponents[.]kt|SettingsScreen[.]kt|[^/]*Radiology[^/]*)$' | while IFS= read -r f; do
               mkdir -p "$DEST/$(dirname "$f")"
               cp "$f" "$DEST/$f"
             done
