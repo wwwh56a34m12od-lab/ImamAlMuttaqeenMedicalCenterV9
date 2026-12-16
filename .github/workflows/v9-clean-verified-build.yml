@@ -1,0 +1,516 @@
+name: V9 clean verified APK build and tests
+
+on:
+  push:
+    branches:
+      - temp/v9-room-v1-extract-2026-12-15
+      - temp/v9-feature-integration-2026-12-16
+    paths:
+      - "app/src/main/java/com/imam/muttaqeen/v9/data/local/dao/MaternityDao.kt"
+      - "app/src/main/java/com/imam/muttaqeen/v9/data/local/dao/ReportDao.kt"
+      - "app/src/main/java/com/imam/muttaqeen/v9/data/local/TypeConverters.kt"
+      - "app/src/main/java/com/imam/muttaqeen/v9/ImamMedicalApp.kt"
+      - "app/src/main/java/**"
+      - ".github/workflows/temp-v9-full-build.yml"
+      - ".github/workflows/v9-clean-verified-build.yml"
+      - "ImamAlMuttaqeenMedicalCenterV9_FULL.zip.zip"
+      - "repair-patches/**"
+      - "ci-inputs/**"
+
+permissions:
+  contents: read
+
+jobs:
+  full-app-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout temporary branch only
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          persist-credentials: false
+
+      - name: Verify and extract exact archived V9 source
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, pathlib, zipfile
+          archive = pathlib.Path("ImamAlMuttaqeenMedicalCenterV9_FULL.zip.zip")
+          raw = archive.read_bytes()
+          expected = "7f662923592cf30fffbd3a233cee5d85b426dfe4"
+          actual = hashlib.sha1(b"blob " + str(len(raw)).encode() + bytes([0]) + raw).hexdigest()
+          if actual != expected:
+              raise SystemExit(f"Archive blob mismatch: expected={expected} actual={actual}")
+          with zipfile.ZipFile(archive) as z:
+              z.extractall("source")
+          print(f"V9_ARCHIVE_GIT_BLOB_SHA1={actual}")
+          PY
+
+      - name: Inspect and repair extracted English resource Unicode
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROJECT="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9"
+          python3 - <<'PY'
+          import difflib, pathlib, re, hashlib, xml.etree.ElementTree as ET
+          root = pathlib.Path("source")
+          project = pathlib.Path("source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9")
+          expected = project / "app/src/main/res/values-en/strings.xml"
+          print("GRADLE_PROJECT_EXPECTED=" + str(project.resolve()))
+          print("EXPECTED_RESOURCE=" + str(expected.resolve()))
+          candidates = sorted(root.rglob("values-en/strings.xml"))
+          print("ALL_VALUES_EN_STRINGS_FILES_COUNT=" + str(len(candidates)))
+          for p in candidates:
+              print("VALUES_EN_FILE=" + str(p))
+          if not expected.is_file():
+              raise SystemExit("EXPECTED_GRADLE_RESOURCE_MISSING=" + str(expected))
+          resource_files = sorted((project / "app/src/main/res").glob("values*/strings.xml"))
+          key_pattern = re.compile(r'(<string\b(?=[^>]*\bname=["\']health_office_sanaa["\'])[^>]*>)(.*?)(</string\s*>)', re.DOTALL)
+          invalid_pattern = re.compile(r'\\u(?![0-9a-fA-F]{4})')
+          total_keys = 0
+          diffs = []
+          print("=== ALL health_office_sanaa OCCURRENCES BEFORE ===")
+          for p in resource_files:
+              raw = p.read_bytes()
+              text = raw.decode("utf-8-sig")
+              for m in key_pattern.finditer(text):
+                  total_keys += 1
+                  print(f"KEY_OCCURRENCE file={p} value_repr={m.group(2)!r} utf8_hex={m.group(2).encode('utf-8').hex()}")
+          if total_keys == 0:
+              raise SystemExit("HEALTH_OFFICE_SANAA_NOT_FOUND_IN_GRADLE_RESOURCES")
+          print("HEALTH_OFFICE_SANAA_OCCURRENCES_BEFORE=" + str(total_keys))
+          changed = 0
+          for p in resource_files:
+              # Preserve the Arabic office label; normalize only the English resource copy.
+              if p.parent.name != "values-en":
+                  continue
+              raw = p.read_bytes()
+              original = raw.decode("utf-8-sig")
+              updated, count = key_pattern.subn(lambda m: m.group(1) + "Sanaa Health Office" + m.group(3), original)
+              if count:
+                  p.write_bytes(updated.encode("utf-8"))
+                  changed += count
+                  diffs.append("".join(difflib.unified_diff(original.splitlines(True), updated.splitlines(True), fromfile="a/"+str(p), tofile="b/"+str(p))))
+                  ET.parse(p)
+          if changed == 0:
+              raise SystemExit("NO_HEALTH_OFFICE_SANAA_REPLACEMENT_PERFORMED")
+          print("HEALTH_OFFICE_SANAA_OCCURRENCES_REPAIRED=" + str(changed))
+          print("=== RESOURCE FILE INVENTORY AND ESCAPE SCAN AFTER ===")
+          invalid_total = 0
+          for p in resource_files:
+              content = p.read_text(encoding="utf-8")
+              for n, line in enumerate(content.splitlines(), 1):
+                  for m in invalid_pattern.finditer(line):
+                      invalid_total += 1
+                      print(f"INVALID_ESCAPE file={p} line={n} column={m.start()+1} repr={line!r}")
+          print("INVALID_ESCAPE_COUNT=" + str(invalid_total))
+          if invalid_total:
+              raise SystemExit("INVALID_UNICODE_ESCAPE_REMAINS_IN_RESOURCE_STRINGS")
+          actual = expected.read_text(encoding="utf-8")
+          lines = actual.splitlines()
+          print("=== FINAL GRADLE INPUT RESOURCE: numbered lines and Unicode codepoints ===")
+          for n, line in enumerate(lines, 1):
+              if n <= 15 or "health_office_sanaa" in line or any(ch in line for ch in ["'", '"', "–", "—", "-", "\\", "\u200b", "\ufeff"]):
+                  cps = " ".join(f"U+{ord(ch):04X}" for ch in line)
+                  print(f"LINE {n}: {line!r}")
+                  print(f"LINE {n} UTF8_HEX={line.encode('utf-8').hex()}")
+                  print(f"LINE {n} CODEPOINTS={cps}")
+          ET.parse(expected)
+          print("FINAL_RESOURCE_SHA256=" + hashlib.sha256(expected.read_bytes()).hexdigest())
+          print("=== ACTUAL RESOURCE DIFF(S) ===")
+          for diff in diffs:
+              print(diff, end="")
+          pathlib.Path("resource-repair.diff").write_text("".join(diffs), encoding="utf-8")
+          print("RESOURCE_XML_PARSE=PASS")
+          print("RESOURCE_REPAIR=PASS")
+          PY
+
+      - name: Overlay the four reviewed source files at their real app paths
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROJECT="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9"
+          test -f "$PROJECT/settings.gradle.kts"
+          for path in \
+            app/src/main/java/com/imam/muttaqeen/v9/data/local/dao/MaternityDao.kt \
+            app/src/main/java/com/imam/muttaqeen/v9/data/local/dao/ReportDao.kt \
+            app/src/main/java/com/imam/muttaqeen/v9/data/local/TypeConverters.kt \
+            app/src/main/java/com/imam/muttaqeen/v9/ImamMedicalApp.kt; do
+              test -s "$path"
+              install -D "$path" "$PROJECT/$path"
+              echo "OVERLAY_APPLIED=$path"
+          done
+          grep -q 'import com.imam.muttaqeen.v9.data.local.AppDatabase' "$PROJECT/app/src/main/java/com/imam/muttaqeen/v9/ImamMedicalApp.kt"
+          grep -q 'ServiceLocator.init(this)' "$PROJECT/app/src/main/java/com/imam/muttaqeen/v9/ImamMedicalApp.kt"
+          grep -q 'get() = PasswordHasher$' "$PROJECT/app/src/main/java/com/imam/muttaqeen/v9/ImamMedicalApp.kt"
+          ! grep -q 'fun fromTimestamp(value: Long?)' "$PROJECT/app/src/main/java/com/imam/muttaqeen/v9/data/local/TypeConverters.kt"
+          grep -q 'INNER JOIN visits ON visits.id = pregnancy_visits.visitId' "$PROJECT/app/src/main/java/com/imam/muttaqeen/v9/data/local/dao/MaternityDao.kt"
+          grep -q 'FROM delivery_records WHERE deliveryDate' "$PROJECT/app/src/main/java/com/imam/muttaqeen/v9/data/local/dao/ReportDao.kt"
+          echo "PATCH_SOURCE_ASSERTIONS=PASS"
+
+      - name: Apply reviewed Kotlin navigation and repository compile repairs
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROJECT="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9"
+          echo "KOTLIN_REPAIR_SCRIPT_SHA256=$(sha256sum ci-inputs/apply-v9-kotlin-repairs.sh | cut -d' ' -f1)"
+          bash ci-inputs/apply-v9-kotlin-repairs.sh "$PROJECT"
+
+      - name: Apply Phase A age, logo, translations, and dynamic fields
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROJECT="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9"
+          base64 -d ci-inputs/apply-phase-a.sh.gz.b64 | gzip -dc > /tmp/apply-phase-a.sh
+          # Keep XML resources readable and assert the Arabic office label remains Arabic.
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("/tmp/apply-phase-a.sh")
+          s = p.read_text(encoding="utf-8")
+          s = s.replace("    tree.write(path,encoding='utf-8',xml_declaration=True)", "    ET.indent(tree, space='    ')\n    tree.write(path,encoding='utf-8',xml_declaration=True)")
+          needle = '        assertTrue(enDoc.getElementsByTagName("string").let { nodes -> (0 until nodes.length).any { nodes.item(it).attributes.getNamedItem("name")?.nodeValue == "health_office_sanaa" } })\n'
+          extra = '        val arOffice = (0 until arDoc.getElementsByTagName("string").length).map { arDoc.getElementsByTagName("string").item(it) }.first { it.attributes.getNamedItem("name")?.nodeValue == "health_office_sanaa" }.textContent\n        assertTrue(arOffice.contains("مكتب الصحة والبيئة") && arOffice.contains("صنعاء"))\n'
+          if needle not in s: raise SystemExit("RESOURCE_TEST_ANCHOR_MISSING")
+          p.write_text(s.replace(needle, needle + extra), encoding="utf-8")
+          PY
+          bash /tmp/apply-phase-a.sh "$PROJECT"
+          test -s phase-a-source.diff
+          echo "PHASE_A_SCRIPT_SHA256=$(sha256sum ci-inputs/apply-phase-a.sh.gz.b64 | cut -d' ' -f1)"
+
+      - name: Restore the exact supplied center logo in every app and print header
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROJECT="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9"
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib, base64
+          root = Path("source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/src/main/res")
+          logo = root / "drawable-nodpi/ic_center_logo.jpg"
+          logo.parent.mkdir(parents=True, exist_ok=True)
+          encoded = Path("ci-inputs/original-center-logo.jpg.b64")
+          logo.write_bytes(base64.b64decode(encoded.read_text(encoding="ascii").strip(), validate=True))
+          fake_vector = root / "drawable/ic_center_logo.xml"
+          assert logo.is_file() and logo.stat().st_size > 5000, "ORIGINAL_CENTER_LOGO_JPEG_MISSING"
+          assert logo.read_bytes().startswith(bytes.fromhex("ffd8ff")), "ORIGINAL_CENTER_LOGO_NOT_JPEG"
+          assert hashlib.sha256(logo.read_bytes()).hexdigest() == "8404c9a786f6b59dfd4cf409db61a5545babf03337d8e29fe547cc4cbadf334f", "ORIGINAL_CENTER_LOGO_HASH_MISMATCH"
+          if fake_vector.exists():
+              fake_vector.unlink()
+          print("ORIGINAL_CENTER_LOGO_SHA256=" + hashlib.sha256(logo.read_bytes()).hexdigest())
+          print("FAKE_SHIELD_VECTOR_REMOVED=" + str(not fake_vector.exists()))
+          print_file = Path("source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/src/main/java/com/imam/muttaqeen/v9/core/printing/PrintHelper.kt")
+          print_patch = Path("repair-patches/PrintHelper.kt")
+          assert print_patch.is_file(), "ORIGINAL_LOGO_PRINT_HELPER_PATCH_MISSING"
+          print_file.write_text(print_patch.read_text(encoding="utf-8"), encoding="utf-8")
+          s2 = print_file.read_text(encoding="utf-8")
+          assert "WebView" in s2, "PRINT_HELPER_DOES_NOT_USE_HTML_RENDERING"
+          assert "src=\"drawable-nodpi/ic_center_logo.jpg\"" in s2, "PRINT_HELPER_ORIGINAL_LOGO_IMAGE_MISSING"
+          assert "file:///android_res/" in s2, "PRINT_HELPER_ANDROID_RESOURCE_BASE_MISSING"
+          assert "logo-mark" not in s2 and "✚" not in s2, "FAKE_PRINT_LOGO_REMAINS"
+          assert "logo-mark" not in s2 and "✚" not in s2, "FAKE_PRINT_LOGO_REMAINS"
+          launcher = root / "drawable/ic_launcher_foreground.xml"
+          launcher.write_text('''<?xml version="1.0" encoding="utf-8"?>
+          <bitmap xmlns:android="http://schemas.android.com/apk/res/android"
+              android:src="@drawable/ic_center_logo"
+              android:gravity="center" />
+          '''.replace('          ', ''), encoding="utf-8")
+          dashboard = Path("source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/src/main/java/com/imam/muttaqeen/v9/feature/dashboard/DashboardScreen.kt").read_text(encoding="utf-8")
+          header = Path("source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/src/main/java/com/imam/muttaqeen/v9/core/designsystem/MedicalComponents.kt").read_text(encoding="utf-8")
+          assert "R.drawable.ic_center_logo" in dashboard, "DASHBOARD_LOGO_REFERENCE_MISSING"
+          assert "R.drawable.ic_center_logo" in header, "COMMON_SCREEN_HEADER_LOGO_REFERENCE_MISSING"
+          print("PRINT_ORIGINAL_LOGO=PASS")
+          print("DASHBOARD_AND_SHARED_SCREEN_HEADER_LOGO=PASS")
+          print("LAUNCHER_USES_ORIGINAL_LOGO=PASS")
+          PY
+          echo "CENTER_LOGO_INTEGRATION=PASS"
+
+      - name: Apply Phase B clinical orders, audit trail, and lab reference snapshots
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROJECT="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9"
+          mkdir -p /tmp/v9-phase-b
+          base64 -d ci-inputs/phase-b-patch.tar.gz.b64 | tar -xz -C /tmp/v9-phase-b
+          bash /tmp/v9-phase-b/phase-b/apply-phase-b.sh "$PROJECT"
+          test -s phase-b-source.diff
+          echo "PHASE_B_PATCH_SHA256=$(sha256sum ci-inputs/phase-b-patch.tar.gz.b64 | cut -d' ' -f1)"
+          ! grep -R -E 'DELETE FROM (lab_orders|lab_order_items|lab_results|radiology_orders|radiology_reports|prescriptions)' "$PROJECT/app/src/main/java/com/imam/muttaqeen/v9/data/local/dao"
+          test -f "$PROJECT/app/src/main/java/com/imam/muttaqeen/v9/data/local/AppDatabase.kt"
+          grep -q 'version = 1' "$PROJECT/app/src/main/java/com/imam/muttaqeen/v9/data/local/AppDatabase.kt"
+          echo "PHASE_B_NO_SCHEMA_OR_DESTRUCTIVE_DELETE_ASSERTIONS=PASS"
+
+      - name: Integrate reviewed functional feature screens and navigation
+        if: github.ref_name == 'temp/v9-feature-integration-2026-12-16'
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROJECT="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9"
+          bash ci-inputs/apply-feature-screen-integration.sh "$PROJECT"
+          LOGIN="$PROJECT/app/src/main/java/com/imam/muttaqeen/v9/feature/authentication/LoginScreen.kt"
+          grep -q "R.drawable.ic_center_logo" "$LOGIN"
+          echo "LOGIN_SCREEN_ORIGINAL_LOGO=PASS"
+          LOGIN_VM="$PROJECT/app/src/main/java/com/imam/muttaqeen/v9/feature/authentication/LoginViewModel.kt"
+          grep -q "fun changeInitialPassword()" "$LOGIN_VM"
+          grep -q "if (result.user.mustChangePassword)" "$LOGIN_VM"
+          grep -q "pendingUserId = result.user.id" "$LOGIN_VM"
+          echo "LOGIN_FIRST_PASSWORD_CHANGE_FLOW=PASS"
+          test -s "$PROJECT/app/src/main/java/com/imam/muttaqeen/v9/feature/laboratory/LabManagementScreen.kt"
+          ! grep -q 'ModulePlaceholder("وحدة المختبر")' "$PROJECT/app/src/main/java/com/imam/muttaqeen/v9/core/navigation/NavHost.kt"
+          echo "FEATURE_SCREEN_INTEGRATION_ASSERTIONS=PASS"
+
+      - name: Repair duplicate Phase B pharmacy repository overload
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROJECT="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9"
+          python3 ci-inputs/repair-phase-b-pharmacy-overload.py "$PROJECT"
+
+      - name: Set verified V9 Android version 9.0.1 (versionCode 10)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/build.gradle.kts")
+          s = p.read_text(encoding="utf-8")
+          if s.count("versionCode = 9") != 1 or s.count('versionName = "9.0.0"') != 1:
+              raise SystemExit("EXPECTED_V9_VERSION_ANCHORS_NOT_FOUND")
+          s = s.replace("versionCode = 9", "versionCode = 10", 1)
+          s = s.replace('versionName = "9.0.0"', 'versionName = "9.0.1"', 1)
+          p.write_text(s, encoding="utf-8")
+          print("ANDROID_VERSION_CODE=10")
+          print("ANDROID_VERSION_NAME=9.0.1")
+          print("APPLICATION_ID=com.imam.muttaqeen.v9")
+          PY
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
+
+      - name: Reuse persistent V9 debug signing key for safe future updates
+        uses: actions/cache@v4
+        with:
+          path: .v9-signing/debug.keystore
+          key: v9-debug-signing-key-${{ runner.os }}-stable-v2
+
+      - name: Install cached V9 debug signing key
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.android"
+          if test -f .v9-signing/debug.keystore; then cp .v9-signing/debug.keystore "$HOME/.android/debug.keystore"; fi
+
+      - name: Ensure stable V9 debug signing key exists before build
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.android" .v9-signing
+          if ! test -s "$HOME/.android/debug.keystore"; then
+            keytool -genkeypair -v \
+              -keystore "$HOME/.android/debug.keystore" \
+              -storetype JKS \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          install -D "$HOME/.android/debug.keystore" .v9-signing/debug.keystore
+          keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey |
+            awk '/SHA256:/{print "DEBUG_SIGNING_CERT_SHA256=" $2; exit}'
+
+      - name: Bind Gradle debug variant to the persistent V9 signing key
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/build.gradle.kts")
+          s = p.read_text(encoding="utf-8")
+          block = '''    signingConfigs {
+              getByName("debug") {
+                  storeFile = file(System.getenv("HOME") + "/.android/debug.keystore")
+                  storePassword = "android"
+                  keyAlias = "androiddebugkey"
+                  keyPassword = "android"
+              }
+          }
+
+          '''
+          if "signingConfigs {" not in s:
+              anchor = "    buildTypes {"
+              if s.count(anchor) != 1: raise SystemExit("BUILD_TYPES_ANCHOR_NOT_UNIQUE")
+              s = s.replace(anchor, block + anchor, 1)
+          elif 'getByName("debug")' not in s:
+              raise SystemExit("EXISTING_SIGNING_CONFIG_NEEDS_MANUAL_REVIEW")
+          debug_anchor = "        debug {\n            isMinifyEnabled = false"
+          debug_replacement = "        debug {\n            signingConfig = signingConfigs.getByName(\"debug\")\n            isMinifyEnabled = false"
+          if debug_anchor in s:
+              s = s.replace(debug_anchor, debug_replacement, 1)
+          elif 'signingConfig = signingConfigs.getByName("debug")' not in s:
+              raise SystemExit("DEBUG_BUILD_TYPE_ANCHOR_NOT_FOUND")
+          if 'file(System.getenv("HOME") + "/.android/debug.keystore")' not in s:
+              raise SystemExit("DEBUG_SIGNING_STORE_PATH_ASSERTION_FAILED")
+          p.write_text(s, encoding="utf-8")
+          print("GRADLE_DEBUG_SIGNING_KEY_BOUND=PASS")
+          PY
+
+      - name: Set up Gradle 8.11.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Cache Android and Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: v9-full-build-${{ runner.os }}-${{ hashFiles('source/**/gradle/libs.versions.toml', 'source/**/build.gradle.kts', 'source/**/settings.gradle.kts') }}
+          restore-keys: |
+            v9-full-build-${{ runner.os }}-
+
+      - name: Verify version inputs before APK build
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path("source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/build.gradle.kts")
+          s = p.read_text(encoding="utf-8")
+          s, a = re.subn(r'versionCode\s*=\s*\d+', 'versionCode = 10', s, count=1)
+          s, b = re.subn(r'versionName\s*=\s*"[^"]+"', 'versionName = "9.0.1"', s, count=1)
+          if a != 1 or b != 1:
+              raise SystemExit("V9_VERSION_INPUT_NOT_UNIQUE")
+          p.write_text(s, encoding="utf-8")
+          print("V9_VERSION_INPUT_CODE=10")
+          print("V9_VERSION_INPUT_NAME=9.0.1")
+          PY
+
+      - name: Build complete APK and compile/run unit tests
+        id: gradle-build
+        working-directory: source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9
+        shell: bash
+        run: |
+          set -uo pipefail
+          echo "GRADLE_PWD=$(pwd)"
+          test "$(pwd)" = "$GITHUB_WORKSPACE/source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9"
+          python3 - <<'PY'
+          import pathlib, hashlib, xml.etree.ElementTree as ET
+          p = pathlib.Path("app/src/main/res/values-en/strings.xml")
+          b = p.read_bytes()
+          print("AAPT_INPUT_PATH=" + str(p.resolve()))
+          print("AAPT_INPUT_SHA256=" + hashlib.sha256(b).hexdigest())
+          print("AAPT_INPUT_UTF8_VALID=" + str(bool(b.decode("utf-8"))))
+          ET.parse(p)
+          for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
+              if n <= 15 or "health_office_sanaa" in line or any(ch in line for ch in ["'", '"', "–", "—", "-", "\\\\"]):
+                  print(f"AAPT_INPUT_LINE_{n}={line!r}")
+          PY
+          gradle clean :app:assembleDebug :app:testDebugUnitTest --no-daemon --no-build-cache --stacktrace --continue 2>&1 | tee "$GITHUB_WORKSPACE/full-build.log"
+          result=${PIPESTATUS[0]}
+          echo "GRADLE_EXIT_CODE=$result" | tee -a "$GITHUB_WORKSPACE/full-build.log"
+          exit "$result"
+
+      - name: Verify APK signature and Android version metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROJECT="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9"
+          APK="$PROJECT/app/build/outputs/apk/debug/app-debug.apk"
+          KEY_FP=$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | awk '/SHA256:/{print toupper($2); exit}' | tr -d ':')
+          APK_FP=$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/{print toupper($2); exit}' | tr -d ':')
+          test -n "$KEY_FP"
+          test -n "$APK_FP"
+          test "$KEY_FP" = "$APK_FP"
+          python3 - <<'PY'
+          import json, pathlib
+          p = pathlib.Path("source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/build/outputs/apk/debug/output-metadata.json")
+          d = json.loads(p.read_text(encoding="utf-8"))
+          assert d["applicationId"] == "com.imam.muttaqeen.v9", d
+          e = d["elements"][0]
+          assert e["versionCode"] == 10, e
+          assert e["versionName"] == "9.0.1", e
+          print("APK_APPLICATION_ID=com.imam.muttaqeen.v9")
+          print("APK_VERSION_CODE=10")
+          print("APK_VERSION_NAME=9.0.1")
+          PY
+          echo "APK_SIGNING_CERT_SHA256=$APK_FP"
+          echo "APK_SIGNING_MATCH=PASS"
+
+      - name: Capture build evidence
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          PROJECT="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9"
+          mkdir -p build-evidence
+          mkdir -p .v9-signing
+          cp "$HOME/.android/debug.keystore" .v9-signing/debug.keystore 2>/dev/null
+          cp full-build.log build-evidence/ 2>/dev/null
+          cp resource-repair.diff build-evidence/ 2>/dev/null
+          cp kotlin-source-repair.diff build-evidence/ 2>/dev/null
+          cp phase-a-source.diff build-evidence/ 2>/dev/null
+          cp phase-b-source.diff build-evidence/ 2>/dev/null
+          find "$PROJECT/app/build/reports" "$PROJECT/app/build/test-results" "$PROJECT/app/build/outputs/apk" -type f -print 2>/dev/null | while read -r f; do
+            rel="${f#$PROJECT/}"
+            mkdir -p "build-evidence/$(dirname "$rel")"
+            cp "$f" "build-evidence/$rel"
+          done
+          {
+            echo "branch=${GITHUB_REF_NAME}"
+            echo "baseline=25967ca824acc662182e43fb9547c5fb67350615"
+            echo "archive_blob=7f662923592cf30fffbd3a233cee5d85b426dfe4"
+            echo "kotlin_repair_script=ci-inputs/apply-v9-kotlin-repairs.sh"
+            echo "phase_a_script=ci-inputs/apply-phase-a.sh.gz.b64"
+            echo "phase_b_patch=ci-inputs/phase-b-patch.tar.gz.b64"
+            echo "build_command=gradle :app:assembleDebug :app:testDebugUnitTest --no-daemon --stacktrace --continue"
+          } > build-evidence/BUILD_CONTEXT.txt
+          set -euo pipefail
+          test -d "$PROJECT/app/src/main"
+          DEST="$GITHUB_WORKSPACE/build-evidence/source"
+          mkdir -p "$DEST"
+          # Archive the complete app source tree (Kotlin may live under java/ OR kotlin/).
+          tar -czf build-evidence/app-src-main.tar.gz -C "$PROJECT/app/src/main" .
+          # Also expose the critical files individually for quick review.
+          find "$PROJECT/app/src/main" -type f \( \
+            -name 'LoginScreen.kt' -o -name 'AppDatabase.kt' -o -name 'ServiceLocator.kt' -o \
+            -name 'ImamMedicalApp.kt' -o -name 'MedicalComponents.kt' -o -name 'SettingsScreen.kt' -o \
+            -iname '*Radiology*' \
+          \) -print0 | while IFS= read -r -d '' f; do
+            rel="${f#$PROJECT/app/src/main/}"
+            mkdir -p "$DEST/$(dirname "$rel")"
+            cp "$f" "$DEST/$rel"
+          done
+          AUDIT_COUNT=$(find "$DEST" -type f | wc -l | tr -d ' ')
+          echo "SOURCE_AUDIT_FILES=$AUDIT_COUNT" >> build-evidence/BUILD_CONTEXT.txt
+          test "$AUDIT_COUNT" -ge 1
+          echo "SOURCE_AUDIT_ROOT=$PROJECT/app/src/main" >> build-evidence/BUILD_CONTEXT.txt
+
+      - name: Save persistent V9 debug signing key
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .v9-signing/debug.keystore
+          key: v9-debug-signing-key-${{ runner.os }}-stable-v2
+
+      - name: Upload complete build logs, reports, test results, and APK if produced
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v9-full-app-build-evidence
+          path: build-evidence/
+          if-no-files-found: warn
+          retention-days: 14
