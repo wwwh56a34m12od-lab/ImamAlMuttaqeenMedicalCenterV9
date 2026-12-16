@@ -127,6 +127,12 @@ if 'code="CBC-MPV"' not in s:
 p.write_text(s, encoding="utf-8")
 print("LAB_CATALOG_CBC_CHEMISTRY_SEROLOGY_STOOL_URINE=PASS")
 PY
+LAB_SCREEN="$BASE/com/imam/muttaqeen/v9/feature/laboratory/LabScreen.kt"
+grep -q "lab.recordResult" "$LAB_SCREEN"
+grep -q "unitOptionsFor" "$LAB_SCREEN"
+grep -q 'code="STOOL-ASCARIS"' "$LAB_REPO"
+grep -q 'code="URINE-RBC"' "$LAB_REPO"
+echo "LAB_RESULT_ENTRY_UNITS_AND_FULL_CATALOG=PASS"
 NAV="$BASE/com/imam/muttaqeen/v9/core/navigation/NavHost.kt"
 python3 - "$NAV" <<'PY'
 from pathlib import Path
