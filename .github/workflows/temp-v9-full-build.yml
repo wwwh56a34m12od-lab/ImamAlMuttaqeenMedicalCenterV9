@@ -242,7 +242,7 @@ jobs:
           assert "R.drawable.ic_center_logo" in design, "COMMON_SCREEN_HEADER_LOGO_MISSING"
           login_file = Path("source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/src/main/java/com/imam/muttaqeen/v9/feature/authentication/LoginScreen.kt")
           login = login_file.read_text(encoding="utf-8")
-          login_imports = ["import androidx.compose.foundation.Image", "import androidx.compose.ui.layout.ContentScale", "import androidx.compose.ui.res.painterResource", "import androidx.compose.foundation.layout.size", "import com.imam.muttaqeen.v9.R"]
+          login_imports = ["import androidx.compose.foundation.Image", "import androidx.compose.foundation.layout.Spacer", "import androidx.compose.foundation.layout.height", "import androidx.compose.foundation.layout.size", "import androidx.compose.ui.Modifier", "import androidx.compose.ui.layout.ContentScale", "import androidx.compose.ui.res.painterResource", "import androidx.compose.ui.unit.dp", "import com.imam.muttaqeen.v9.R"]
           for item in login_imports:
               if item not in login:
                   login = login.replace("package com.imam.muttaqeen.v9.feature.authentication\\n", "package com.imam.muttaqeen.v9.feature.authentication\\n\\n" + item + "\\n", 1)
