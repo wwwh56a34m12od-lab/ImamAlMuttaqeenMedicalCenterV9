@@ -178,6 +178,50 @@ jobs:
           test -s phase-a-source.diff
           echo "PHASE_A_SCRIPT_SHA256=$(sha256sum ci-inputs/apply-phase-a.sh.gz.b64 | cut -d' ' -f1)"
 
+      - name: Restore the exact supplied center logo in every app and print header
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROJECT="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9"
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib
+          root = Path("source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/src/main/res")
+          logo = root / "drawable-nodpi/ic_center_logo.png"
+          fake_vector = root / "drawable/ic_center_logo.xml"
+          assert logo.is_file() and logo.stat().st_size > 10000, "ORIGINAL_CENTER_LOGO_PNG_MISSING"
+          assert logo.read_bytes().startswith(bytes.fromhex("89504e470d0a1a0a")), "ORIGINAL_CENTER_LOGO_NOT_PNG"
+          if fake_vector.exists():
+              fake_vector.unlink()
+          print("ORIGINAL_CENTER_LOGO_SHA256=" + hashlib.sha256(logo.read_bytes()).hexdigest())
+          print("FAKE_SHIELD_VECTOR_REMOVED=" + str(not fake_vector.exists()))
+          print_file = Path("source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/src/main/java/com/imam/muttaqeen/v9/core/printing/PrintHelper.kt")
+          s = print_file.read_text(encoding="utf-8")
+          s2 = s.replace('          .logo-mark { display:inline-block; width:34px; height:34px; line-height:34px; border-radius:50%; background:#0E7A6B; color:#fff; font-size:22pt; font-weight:bold; text-align:center; }\\n', '')
+          s2 = s2.replace('                  <div class="logo-mark">✚</div><div class="center-name">مركز إمام المتقين الطبي</div>', '                  <div class="center-name">مركز إمام المتقين الطبي</div>')
+          if s2 == s:
+              raise SystemExit("PRINT_PLACEHOLDER_REPLACEMENT_NOT_APPLIED")
+          if "BitmapFactory.decodeResource(context.resources, R.drawable.ic_center_logo)" not in s2:
+              raise SystemExit("PRINT_HELPER_DOES_NOT_DRAW_THE_ORIGINAL_LOGO_BITMAP")
+          if "logo-mark" in s2 or "✚" in s2:
+              raise SystemExit("FAKE_PRINT_LOGO_REMAINS")
+          print_file.write_text(s2, encoding="utf-8")
+          launcher = root / "drawable/ic_launcher_foreground.xml"
+          launcher.write_text('''<?xml version="1.0" encoding="utf-8"?>
+          <bitmap xmlns:android="http://schemas.android.com/apk/res/android"
+              android:src="@drawable/ic_center_logo"
+              android:gravity="center" />
+          '''.replace('          ', ''), encoding="utf-8")
+          dashboard = Path("source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/src/main/java/com/imam/muttaqeen/v9/feature/dashboard/DashboardScreen.kt").read_text(encoding="utf-8")
+          header = Path("source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/src/main/java/com/imam/muttaqeen/v9/core/designsystem/MedicalComponents.kt").read_text(encoding="utf-8")
+          assert "R.drawable.ic_center_logo" in dashboard, "DASHBOARD_LOGO_REFERENCE_MISSING"
+          assert "R.drawable.ic_center_logo" in header, "COMMON_SCREEN_HEADER_LOGO_REFERENCE_MISSING"
+          print("PRINT_ORIGINAL_LOGO=PASS")
+          print("DASHBOARD_AND_SHARED_SCREEN_HEADER_LOGO=PASS")
+          print("LAUNCHER_USES_ORIGINAL_LOGO=PASS")
+          PY
+          echo "CENTER_LOGO_INTEGRATION=PASS"
+
       - name: Apply Phase B clinical orders, audit trail, and lab reference snapshots
         shell: bash
         run: |
@@ -280,7 +324,7 @@ jobs:
             cp "$f" "build-evidence/$rel"
           done
           {
-            echo "branch=temp/v9-room-v1-extract-2026-12-15"
+            echo "branch=${GITHUB_REF_NAME}"
             echo "baseline=25967ca824acc662182e43fb9547c5fb67350615"
             echo "archive_blob=7f662923592cf30fffbd3a233cee5d85b426dfe4"
             echo "kotlin_repair_script=ci-inputs/apply-v9-kotlin-repairs.sh"
