@@ -197,7 +197,7 @@ jobs:
           print("FAKE_SHIELD_VECTOR_REMOVED=" + str(not fake_vector.exists()))
           print_file = Path("source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/src/main/java/com/imam/muttaqeen/v9/core/printing/PrintHelper.kt")
           s = print_file.read_text(encoding="utf-8")
-          s2 = s.replace('          .logo-mark { display:inline-block; width:34px; height:34px; line-height:34px; border-radius:50%; background:#0E7A6B; color:#fff; font-size:22pt; font-weight:bold; text-align:center; }\\n', '')
+          s2 = "\n".join(line for line in s.splitlines() if ".logo-mark {" not in line)
           s2 = s2.replace('                  <div class="logo-mark">✚</div><div class="center-name">مركز إمام المتقين الطبي</div>', '                  <div class="center-name">مركز إمام المتقين الطبي</div>')
           if s2 == s:
               raise SystemExit("PRINT_PLACEHOLDER_REPLACEMENT_NOT_APPLIED")
