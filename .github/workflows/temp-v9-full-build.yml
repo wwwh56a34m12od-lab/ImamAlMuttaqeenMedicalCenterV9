@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - temp/v9-room-v1-extract-2026-12-15
+      - temp/v9-feature-integration-2026-12-16
     paths:
       - "app/src/main/java/com/imam/muttaqeen/v9/data/local/dao/MaternityDao.kt"
       - "app/src/main/java/com/imam/muttaqeen/v9/data/local/dao/ReportDao.kt"
@@ -26,7 +27,7 @@ jobs:
       - name: Checkout temporary branch only
         uses: actions/checkout@v4
         with:
-          ref: temp/v9-room-v1-extract-2026-12-15
+          ref: ${{ github.ref }}
           persist-credentials: false
 
       - name: Verify and extract exact archived V9 source
@@ -191,6 +192,17 @@ jobs:
           test -f "$PROJECT/app/src/main/java/com/imam/muttaqeen/v9/data/local/AppDatabase.kt"
           grep -q 'version = 1' "$PROJECT/app/src/main/java/com/imam/muttaqeen/v9/data/local/AppDatabase.kt"
           echo "PHASE_B_NO_SCHEMA_OR_DESTRUCTIVE_DELETE_ASSERTIONS=PASS"
+
+      - name: Integrate reviewed functional feature screens and navigation
+        if: github.ref_name == 'temp/v9-feature-integration-2026-12-16'
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROJECT="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9"
+          bash ci-inputs/apply-feature-screen-integration.sh "$PROJECT"
+          test -s "$PROJECT/app/src/main/java/com/imam/muttaqeen/v9/feature/laboratory/LabManagementScreen.kt"
+          ! grep -q 'ModulePlaceholder("وحدة المختبر")' "$PROJECT/app/src/main/java/com/imam/muttaqeen/v9/core/navigation/NavHost.kt"
+          echo "FEATURE_SCREEN_INTEGRATION_ASSERTIONS=PASS"
 
       - name: Repair duplicate Phase B pharmacy repository overload
         shell: bash
