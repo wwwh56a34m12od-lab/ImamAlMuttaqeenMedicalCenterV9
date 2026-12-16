@@ -1,4 +1,7 @@
 package com.imam.muttaqeen.v9.feature.accounting
+import com.imam.muttaqeen.v9.core.printing.PrintHelper
+import com.imam.muttaqeen.v9.core.common.DateUtils
+import androidx.compose.ui.platform.LocalContext
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -20,6 +23,7 @@ import java.util.Locale
 
 @Composable
 fun AccountingScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
     val repositories = ServiceLocator.repositories
     val repository = repositories.accountingRepository
     val viewModel: AccountingViewModel = viewModel(
@@ -48,6 +52,9 @@ fun AccountingScreen(onBack: () -> Unit) {
     var expenseAmount by remember { mutableStateOf("") }
     var status by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var lastReceiptInvoiceId by remember { mutableStateOf<Long?>(null) }
+    var lastReceiptAmount by remember { mutableStateOf<Double?>(null) }
+    var lastReceiptAccountName by remember { mutableStateOf("") }
 
     val accounts = uiState.accounts
     val balances = uiState.balances
@@ -256,7 +263,11 @@ fun AccountingScreen(onBack: () -> Unit) {
                                         "mobile" -> "mobile"
                                         else -> "cash"
                                     }
-                                    viewModel.recordPayment(id, account.id, paymentAmount.toDouble(), method, null)
+                                    val amountPaidNow = paymentAmount.toDouble()
+                                    viewModel.recordPayment(id, account.id, amountPaidNow, method, null)
+                                    lastReceiptInvoiceId = id
+                                    lastReceiptAmount = amountPaidNow
+                                    lastReceiptAccountName = account.name
                                     paymentAmount = ""
                                     status = "تم تسجيل السداد وتحديث رصيد الحساب والرصيد المتبقي."
                                 } catch (error: CancellationException) {
@@ -335,6 +346,39 @@ fun AccountingScreen(onBack: () -> Unit) {
         }
     }
 }
+
+private fun htmlEscape(value: String): String = value
+    .replace("&", "&amp;")
+    .replace("<", "&lt;")
+    .replace(">", "&gt;")
+    .replace("\"", "&quot;")
+    .replace("'", "&#39;")
+
+private fun internalReceiptHtml(
+    receiptNumber: String,
+    date: String,
+    patientName: String,
+    fileNumber: String,
+    amount: Double,
+    accountName: String,
+    notes: String,
+): String = """
+    <h2 style="text-align:center;margin:8px 0">إيصال استلام داخلي - Internal Receipt</h2>
+    <p style="text-align:center;border-bottom:1px solid #347b91;padding-bottom:8px">رقم الإيصال: <b>#${htmlEscape(receiptNumber)}</b> &nbsp; | &nbsp; التاريخ: <b>${htmlEscape(date)}</b></p>
+    <table>
+      <tr><th>اسم المريض</th><td>${htmlEscape(patientName)}</td></tr>
+      <tr><th>رقم الملف</th><td>${htmlEscape(fileNumber)}</td></tr>
+      <tr><th>المبلغ المستلم</th><td><b>${money(amount)} ريال</b></td></tr>
+      <tr><th>مقابل</th><td>خدمات طبية مسجلة في الفاتورة</td></tr>
+      <tr><th>استلم في حساب</th><td>${htmlEscape(accountName)}</td></tr>
+      <tr><th>ملاحظات</th><td>${htmlEscape(notes).ifBlank { "—" }}</td></tr>
+    </table>
+    <table style="margin-top:28px">
+      <tr><td style="height:62px;text-align:center">توقيع المستلم<br>________________________</td>
+          <td style="text-align:center">توقيع المحاسب<br>________________________</td></tr>
+    </table>
+    <p style="text-align:center;font-size:9pt;background:#e5f0f5;padding:7px;margin-top:14px">هذا إيصال داخلي غير رسمي - للاستخدام الإداري فقط</p>
+""".trimIndent()
 
 private fun money(value: Double): String = String.format(Locale.US, "%.2f", value)
 private fun accountTypeLabel(type: String): String = when (type) {
