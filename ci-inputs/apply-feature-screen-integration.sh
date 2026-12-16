@@ -37,8 +37,8 @@ import sys
 p=Path(sys.argv[1]); s=p.read_text(encoding="utf-8")
 s=s.replace("import com.imam.muttaqeen.v9.feature.laboratory.LabManagementScreen",
             "import com.imam.muttaqeen.v9.feature.laboratory.LabScreen")
-s=s.replace("LabScreen(onBack = { navController.popBackStack() }, initialPatientId = id)",
-            "LabManagementScreen(patientId = id, onBack = { navController.popBackStack() })")
+s=s.replace("LabManagementScreen(patientId = id, onBack = { navController.popBackStack() })",
+            "LabScreen(onBack = { navController.popBackStack() }, initialPatientId = id)")
 s=s.replace('LabManagementScreen(onBack = { navController.popBackStack() })',
             'LabScreen(onBack = { navController.popBackStack() })')
 if "LabManagementScreen" in s: raise SystemExit("LAB_MANAGEMENT_SCREEN_REFERENCE_REMAINS")
