@@ -327,6 +327,42 @@ jobs:
           keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey |
             awk '/SHA256:/{print "DEBUG_SIGNING_CERT_SHA256=" $2; exit}'
 
+      - name: Bind Gradle debug variant to the persistent V9 signing key
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/build.gradle.kts")
+          s = p.read_text(encoding="utf-8")
+          block = '''    signingConfigs {
+              getByName("debug") {
+                  storeFile = file(System.getenv("HOME") + "/.android/debug.keystore")
+                  storePassword = "android"
+                  keyAlias = "androiddebugkey"
+                  keyPassword = "android"
+              }
+          }
+
+          '''
+          if "signingConfigs {" not in s:
+              anchor = "    buildTypes {"
+              if s.count(anchor) != 1: raise SystemExit("BUILD_TYPES_ANCHOR_NOT_UNIQUE")
+              s = s.replace(anchor, block + anchor, 1)
+          elif 'getByName("debug")' not in s:
+              raise SystemExit("EXISTING_SIGNING_CONFIG_NEEDS_MANUAL_REVIEW")
+          debug_anchor = "        debug {\n            isMinifyEnabled = false"
+          debug_replacement = "        debug {\n            signingConfig = signingConfigs.getByName(\"debug\")\n            isMinifyEnabled = false"
+          if debug_anchor in s:
+              s = s.replace(debug_anchor, debug_replacement, 1)
+          elif 'signingConfig = signingConfigs.getByName("debug")' not in s:
+              raise SystemExit("DEBUG_BUILD_TYPE_ANCHOR_NOT_FOUND")
+          if 'file(System.getenv("HOME") + "/.android/debug.keystore")' not in s:
+              raise SystemExit("DEBUG_SIGNING_STORE_PATH_ASSERTION_FAILED")
+          p.write_text(s, encoding="utf-8")
+          print("GRADLE_DEBUG_SIGNING_KEY_BOUND=PASS")
+          PY
+
       - name: Set up Gradle 8.11.1
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -366,6 +402,32 @@ jobs:
           result=${PIPESTATUS[0]}
           echo "GRADLE_EXIT_CODE=$result" | tee -a "$GITHUB_WORKSPACE/full-build.log"
           exit "$result"
+
+      - name: Verify APK signature and Android version metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROJECT="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9"
+          APK="$PROJECT/app/build/outputs/apk/debug/app-debug.apk"
+          KEY_FP=$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | awk '/SHA256:/{print toupper($2); exit}' | tr -d ':')
+          APK_FP=$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/{print toupper($2); exit}' | tr -d ':')
+          test -n "$KEY_FP"
+          test -n "$APK_FP"
+          test "$KEY_FP" = "$APK_FP"
+          python3 - <<'PY'
+          import json, pathlib
+          p = pathlib.Path("source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/build/outputs/apk/debug/output-metadata.json")
+          d = json.loads(p.read_text(encoding="utf-8"))
+          assert d["applicationId"] == "com.imam.muttaqeen.v9", d
+          e = d["elements"][0]
+          assert e["versionCode"] == 10, e
+          assert e["versionName"] == "9.0.1", e
+          print("APK_APPLICATION_ID=com.imam.muttaqeen.v9")
+          print("APK_VERSION_CODE=10")
+          print("APK_VERSION_NAME=9.0.1")
+          PY
+          echo "APK_SIGNING_CERT_SHA256=$APK_FP"
+          echo "APK_SIGNING_MATCH=PASS"
 
       - name: Capture build evidence
         if: always()
