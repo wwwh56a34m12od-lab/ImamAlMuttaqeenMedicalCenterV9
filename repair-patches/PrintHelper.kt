@@ -68,7 +68,7 @@ object PrintHelper {
                         html,
                         A4_WIDTH_PT,
                         A4_HEIGHT_PT,
-                        topInsetPx = if (logo != null) 132 else 0,
+                        topInset = if (logo != null) 132 else 0,
                     )
                     if (logo != null) {
                         val logoWidth = 120f
