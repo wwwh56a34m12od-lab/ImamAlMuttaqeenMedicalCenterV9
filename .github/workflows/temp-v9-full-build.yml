@@ -323,6 +323,12 @@ jobs:
         with:
           packages: "platform-tools platforms;android-35 build-tools;35.0.0"
 
+      - name: Reuse persistent V9 debug signing key for safe future updates
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: v9-debug-signing-key-${{ runner.os }}-stable-v1
+
       - name: Set up Gradle 8.11.1
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -375,6 +381,9 @@ jobs:
           cp kotlin-source-repair.diff build-evidence/ 2>/dev/null
           cp phase-a-source.diff build-evidence/ 2>/dev/null
           cp phase-b-source.diff build-evidence/ 2>/dev/null
+          if test -f "$HOME/.android/debug.keystore"; then
+            echo "DEBUG_SIGNING_CERT_SHA256=$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey 2>/dev/null | awk '/SHA256:/{print $2; exit}')" >> build-evidence/BUILD_CONTEXT.txt
+          fi
           find "$PROJECT/app/build/reports" "$PROJECT/app/build/test-results" "$PROJECT/app/build/outputs/apk" -type f -print 2>/dev/null | while read -r f; do
             rel="${f#$PROJECT/}"
             mkdir -p "build-evidence/$(dirname "$rel")"
