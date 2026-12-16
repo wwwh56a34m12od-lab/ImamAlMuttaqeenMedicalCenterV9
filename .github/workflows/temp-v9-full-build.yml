@@ -205,6 +205,44 @@ jobs:
           print_file.write_text(print_patch.read_text(encoding="utf-8"), encoding="utf-8")
           s2 = print_file.read_text(encoding="utf-8")
           assert "BitmapFactory.decodeResource(context.resources, R.drawable.ic_center_logo)" in s2, "PRINT_HELPER_DOES_NOT_DRAW_ORIGINAL_LOGO"
+          design_file = Path("source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/src/main/java/com/imam/muttaqeen/v9/core/designsystem/MedicalComponents.kt")
+          design = design_file.read_text(encoding="utf-8")
+          imports = [
+              "import androidx.compose.foundation.Image",
+              "import androidx.compose.ui.layout.ContentScale",
+              "import androidx.compose.ui.res.painterResource",
+              "import com.imam.muttaqeen.v9.R",
+          ]
+          for item in imports:
+              if item not in design:
+                  design = design.replace("package com.imam.muttaqeen.v9.core.designsystem\\n", "package com.imam.muttaqeen.v9.core.designsystem\\n\\n" + item + "\\n", 1)
+          old_title = """            Text(
+                          text = title,
+                          style = MaterialTheme.typography.titleLarge,
+                          color = Color.White,
+                          modifier = Modifier.weight(1f),
+                      )"""
+          new_title = """            Image(
+                          painter = painterResource(id = R.drawable.ic_center_logo),
+                          contentDescription = "شعار مركز إمام المتقين",
+                          modifier = Modifier.size(36.dp),
+                          contentScale = ContentScale.Fit,
+                      )
+                      Spacer(Modifier.width(8.dp))
+                      Text(
+                          text = title,
+                          style = MaterialTheme.typography.titleLarge,
+                          color = Color.White,
+                          modifier = Modifier.weight(1f),
+                      )"""
+          if old_title not in design:
+              raise SystemExit("MEDICAL_SCAFFOLD_TITLE_ANCHOR_MISSING")
+          design = design.replace(old_title, new_title, 1)
+          design_file.write_text(design, encoding="utf-8")
+          assert "R.drawable.ic_center_logo" in design, "COMMON_SCREEN_HEADER_LOGO_MISSING"
+          login_file = Path("source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/src/main/java/com/imam/muttaqeen/v9/feature/authentication/LoginScreen.kt")
+          assert "R.drawable.ic_center_logo" in login_file.read_text(encoding="utf-8"), "LOGIN_LOGO_REFERENCE_MISSING"
+          assert "R.drawable.ic_center_logo" in dashboard, "DASHBOARD_LOGO_REFERENCE_MISSING"
           assert "topInsetPx = if (logo != null) 132 else 0" in s2, "PRINT_LOGO_CONTENT_CLEARANCE_MISSING"
           assert "logoWidth = 120f" in s2, "PRINT_LOGO_DIMENSION_NOT_SET"
           assert "logo-mark" not in s2 and "✚" not in s2, "FAKE_PRINT_LOGO_REMAINS"
