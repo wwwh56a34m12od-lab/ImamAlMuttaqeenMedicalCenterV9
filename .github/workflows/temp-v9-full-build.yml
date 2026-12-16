@@ -457,6 +457,21 @@ jobs:
             echo "phase_b_patch=ci-inputs/phase-b-patch.tar.gz.b64"
             echo "build_command=gradle :app:assembleDebug :app:testDebugUnitTest --no-daemon --stacktrace --continue"
           } > build-evidence/BUILD_CONTEXT.txt
+          SRC="$PROJECT/app/src/main/java/com/imam/muttaqeen/v9"
+          DEST="$GITHUB_WORKSPACE/build-evidence/source"
+          mkdir -p "$DEST"
+          (
+            cd "$SRC"
+            find . -type f \\(
+              -name 'LoginScreen.kt' -o -name 'AppDatabase.kt' -o -name 'ServiceLocator.kt' -o \
+              -name 'ImamMedicalApp.kt' -o -name 'MedicalComponents.kt' -o -name 'SettingsScreen.kt' -o \
+              -iname '*Radiology*'
+            \\) -print0 | while IFS= read -r -d '' f; do
+              mkdir -p "$DEST/$(dirname "$f")"
+              cp "$f" "$DEST/$f"
+            done
+          )
+          echo "SOURCE_AUDIT_FILES=$(find "$DEST" -type f | wc -l | tr -d ' ')" >> build-evidence/BUILD_CONTEXT.txt
           if test -f "$HOME/.android/debug.keystore"; then
             echo "DEBUG_SIGNING_CERT_SHA256=$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey 2>/dev/null | awk '/SHA256:/{print $2; exit}')" >> build-evidence/BUILD_CONTEXT.txt
           fi
