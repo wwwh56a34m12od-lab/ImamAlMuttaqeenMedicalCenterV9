@@ -390,7 +390,7 @@ jobs:
           p = Path("source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/build.gradle.kts")
           s = p.read_text(encoding="utf-8")
           s, a = re.subn(r'versionCode\s*=\s*\d+', 'versionCode = 10', s, count=1)
-          s, b = re.subn(r'versionName\\s*=\\s*"[^"]+"', 'versionName = "9.0.1"', s, count=1)
+          s, b = re.subn(r'versionName\s*=\s*"[^"]+"', 'versionName = "9.0.1"', s, count=1)
           if a != 1 or b != 1:
               raise SystemExit("V9_VERSION_INPUT_NOT_UNIQUE")
           p.write_text(s, encoding="utf-8")
