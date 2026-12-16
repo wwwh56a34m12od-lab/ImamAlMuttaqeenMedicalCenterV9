@@ -220,28 +220,13 @@ jobs:
                   design_lines.insert(package_index + 1, item)
                   package_index += 1
           design = "\\n".join(design_lines) + "\\n"
-          old_title = """            Text(
-                          text = title,
-                          style = MaterialTheme.typography.titleLarge,
-                          color = Color.White,
-                          modifier = Modifier.weight(1f),
-                      )"""
-          new_title = """            Image(
-                          painter = painterResource(id = R.drawable.ic_center_logo),
-                          contentDescription = "شعار مركز إمام المتقين",
-                          modifier = Modifier.size(36.dp),
-                          contentScale = ContentScale.Fit,
-                      )
-                      Spacer(Modifier.width(8.dp))
-                      Text(
-                          text = title,
-                          style = MaterialTheme.typography.titleLarge,
-                          color = Color.White,
-                          modifier = Modifier.weight(1f),
-                      )"""
-          if old_title not in design:
-              raise SystemExit("MEDICAL_SCAFFOLD_TITLE_ANCHOR_MISSING")
-          design = design.replace(old_title, new_title, 1)
+          title_marker = design.find("text = title")
+          title_start = design.rfind("Text(", 0, title_marker)
+          if title_marker < 0 or title_start < 0: raise SystemExit("MEDICAL_SCAFFOLD_TITLE_ANCHOR_MISSING")
+          line_start = design.rfind("\\n", 0, title_start) + 1
+          indent = design[line_start:title_start]
+          logo_header = indent + "Image(\\n" + indent + "    painter = painterResource(id = R.drawable.ic_center_logo),\\n" + indent + "    contentDescription = \"شعار مركز إمام المتقين\",\\n" + indent + "    modifier = Modifier.size(36.dp),\\n" + indent + "    contentScale = ContentScale.Fit,\\n" + indent + ")\\n" + indent + "Spacer(Modifier.width(8.dp))\\n"
+          design = design[:line_start] + logo_header + design[line_start:title_start] + design[title_start:]
           design_file.write_text(design, encoding="utf-8")
           assert "R.drawable.ic_center_logo" in design, "COMMON_SCREEN_HEADER_LOGO_MISSING"
           login_file = Path("source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/src/main/java/com/imam/muttaqeen/v9/feature/authentication/LoginScreen.kt")
