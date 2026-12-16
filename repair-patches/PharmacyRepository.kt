@@ -100,7 +100,7 @@ class PharmacyRepository(private val dao: PharmacyDao) {
         if (!remaining.isFinite() || remaining <= 0.000001) return false
         val now = System.currentTimeMillis()
         val batch = dao.getValidBatches(context.medicineId, now)
-            .firstOrNull { it.expiryDate > now && it.quantity + 0.000001 >= remaining }
+            .firstOrNull { it.expiryDate?.let { expiry -> expiry > now } == true && it.quantity + 0.000001 >= remaining }
             ?: return false
         return try {
             dao.dispenseItemFromBatch(prescriptionItemId, batch.id, remaining, actorId)
