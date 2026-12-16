@@ -23,6 +23,15 @@ import java.util.Calendar
 private data class LabItemDetails(val item: LabOrderItemEntity, val test: LabTestEntity, val result: LabResultEntity?)
 
 
+private fun labSectionTitle(code: String): String = when {
+    code.startsWith("STOOL-") -> "تحليل البراز / STOOL ANALYSIS"
+    code.startsWith("URINE-") -> "تحليل البول / URINE ANALYSIS"
+    code.startsWith("SERO-") || code in setOf("CRP", "ASO", "RF", "H.PYLORI", "HCG") -> "السيرولوجي وودال / SEROLOGY & WIDAL"
+    code.startsWith("DIFF-") || code.startsWith("CBC") || code in setOf("WBC", "RBC", "HGB", "HCT", "MCV", "PLT", "ESR") -> "أمراض الدم / HAEMATOLOGY"
+    code.startsWith("CHEM-") || code in setOf("GLU-FAST", "GLU-RAND", "HBA1C", "UREA", "CREAT", "URIC", "CHOL", "TG", "HDL", "LDL", "ALT", "AST", "TSH", "FT4", "NA", "K", "CL", "CALCIUM", "FERRITIN") -> "الكيمياء / CHEMISTRY"
+    else -> "فحوصات أخرى / OTHER TESTS"
+}
+
 private fun unitOptionsFor(code: String, defaultUnit: String): List<String> {
     val options = when (code) {
         "WBC", "PLT" -> listOf("10^3/µL", "10^9/L")
@@ -118,10 +127,13 @@ fun LabScreen(onBack: () -> Unit, initialPatientId: Long? = null) {
                 }
                 SectionHeader("طلب فحوص جديد")
                 LazyColumn(Modifier.weight(0.8f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    items(tests, key = { it.id }) { t ->
-                        Row(Modifier.fillMaxWidth().clickable { checkedTests = if (t.id in checkedTests) checkedTests - t.id else checkedTests + t.id }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(t.id in checkedTests, onCheckedChange = { checkedTests = if (it) checkedTests + t.id else checkedTests - t.id })
-                            Column { Text(t.nameAr); Text("${t.nameEn} • ${t.abbreviation.orEmpty()}", style = MaterialTheme.typography.bodySmall) }
+                    tests.groupBy { labSectionTitle(it.code) }.forEach { (section, sectionTests) ->
+                        item(key = "lab-section-$section") { SectionHeader(section) }
+                        items(sectionTests, key = { it.id }) { t ->
+                            Row(Modifier.fillMaxWidth().clickable { checkedTests = if (t.id in checkedTests) checkedTests - t.id else checkedTests + t.id }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(t.id in checkedTests, onCheckedChange = { checkedTests = if (it) checkedTests + t.id else checkedTests - t.id })
+                                Column { Text(t.nameAr); Text("${t.nameEn} • ${t.abbreviation.orEmpty()}", style = MaterialTheme.typography.bodySmall) }
+                            }
                         }
                     }
                 }
