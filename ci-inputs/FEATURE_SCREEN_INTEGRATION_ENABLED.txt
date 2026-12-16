@@ -1,0 +1,3 @@
+Isolated feature screen integration build trigger.
+Source: repair-patches/*.kt
+Target: temp/v9-feature-integration-2026-12-16 only.
