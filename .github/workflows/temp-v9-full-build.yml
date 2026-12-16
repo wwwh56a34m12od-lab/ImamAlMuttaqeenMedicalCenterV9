@@ -359,6 +359,13 @@ jobs:
             echo "DEBUG_SIGNING_CERT_SHA256=$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey 2>/dev/null | awk '/SHA256:/{print $2; exit}')" >> build-evidence/BUILD_CONTEXT.txt
           fi
 
+      - name: Save persistent V9 debug signing key
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .v9-signing/debug.keystore
+          key: v9-debug-signing-key-${{ runner.os }}-stable-v1
+
       - name: Upload complete build logs, reports, test results, and APK if produced
         if: always()
         uses: actions/upload-artifact@v4
