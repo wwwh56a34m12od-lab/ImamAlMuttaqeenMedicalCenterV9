@@ -18,8 +18,19 @@ import com.imam.muttaqeen.v9.data.local.entity.LabOrderItemEntity
 import com.imam.muttaqeen.v9.data.local.entity.LabResultEntity
 import com.imam.muttaqeen.v9.data.local.entity.LabTestEntity
 import kotlinx.coroutines.launch
+import java.util.Calendar
 
 private data class LabItemDetails(val item: LabOrderItemEntity, val test: LabTestEntity, val result: LabResultEntity?)
+
+private fun ageMonthsFromBirth(dateOfBirth: Long?): Int {
+    if (dateOfBirth == null) return 0
+    val birth = Calendar.getInstance().apply { timeInMillis = dateOfBirth }
+    val today = Calendar.getInstance()
+    var months = (today.get(Calendar.YEAR) - birth.get(Calendar.YEAR)) * 12 +
+        today.get(Calendar.MONTH) - birth.get(Calendar.MONTH)
+    if (today.get(Calendar.DAY_OF_MONTH) < birth.get(Calendar.DAY_OF_MONTH)) months--
+    return months.coerceAtLeast(0)
+}
 
 /** Offline lab requests, result entry, and explicit review. */
 @Composable
@@ -146,13 +157,15 @@ fun LabScreen(onBack: () -> Unit, initialPatientId: Long? = null) {
                                             qualitativeValue = if (selected.test.resultDisplayMode == "qualitative") value.trim() else null,
                                             unit = selected.test.unit, notes = resultNotes.trim().ifBlank { null },
                                         )
-                                        runCatching { lab.addResultIfAbsent(r) }.onSuccess { id ->
-                                            if (id == null) message = "توجد نتيجة سابقة؛ لم يتم استبدالها."
-                                            else {
-                                                details = details.map { d -> if (d.item.id == selected.item.id) d.copy(result = r.copy(id = id)) else d }
-                                                message = "حُفظت النتيجة وتنتظر المراجعة."; value = ""; resultNotes = ""
-                                                if (details.all { it.result != null }) lab.updateOrderStatus(orderId!!, "completed")
-                                            }
+                                        runCatching {
+                                            val currentStatus = orders.firstOrNull { it.id == orderId }?.status
+                                            if (currentStatus == "requested") lab.transitionOrder(orderId!!, "received")
+                                            if (currentStatus == "requested" || currentStatus == "received") lab.transitionOrder(orderId!!, "in_progress")
+                                            lab.recordResult(r, ageMonthsFromBirth(patient.dateOfBirth), patient.gender, null)
+                                        }.onSuccess { id ->
+                                            details = details.map { d -> if (d.item.id == selected.item.id) d.copy(result = r.copy(id = id)) else d }
+                                            message = "حُفظت النتيجة مع لقطة مرجعها وتنتظر المراجعة."; value = ""; resultNotes = ""
+                                            if (details.all { it.result != null }) lab.transitionOrder(orderId!!, "completed")
                                         }.onFailure { message = "تعذر حفظ النتيجة: ${it.message ?: "خطأ"}" }
                                         busy = false
                                     }
@@ -166,7 +179,7 @@ fun LabScreen(onBack: () -> Unit, initialPatientId: Long? = null) {
                                     runCatching { lab.markResultReviewed(selected.result.id, null) }.onSuccess {
                                         details = details.map { d -> if (d.item.id == selected.item.id) d.copy(result = selected.result.copy(isReviewed = true)) else d }
                                         message = "تم تسجيل مراجعة النتيجة."
-                                        if (details.all { it.result?.isReviewed == true }) lab.updateOrderStatus(orderId!!, "reviewed")
+                                        if (details.all { it.result?.isReviewed == true }) lab.transitionOrder(orderId!!, "reviewed")
                                     }.onFailure { message = "تعذرت المراجعة: ${it.message ?: "خطأ"}" }
                                     busy = false
                                 }
