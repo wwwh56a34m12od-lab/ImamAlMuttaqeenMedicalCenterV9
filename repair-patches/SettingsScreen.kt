@@ -1,4 +1,10 @@
 package com.imam.muttaqeen.v9.feature.settings
+import com.imam.muttaqeen.v9.R
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.Image
 
 import android.content.Context
 import android.net.Uri
@@ -67,8 +73,14 @@ fun SettingsScreen(onBack: () -> Unit) {
     }
     Scaffold { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("إعدادات المركز", style = MaterialTheme.typography.headlineSmall)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Image(
+                    painter = painterResource(id = R.drawable.ic_center_logo),
+                    contentDescription = "شعار مركز إمام المتقين الطبي",
+                    modifier = Modifier.size(44.dp),
+                    contentScale = ContentScale.Fit,
+                )
+                Text("إعدادات المركز", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
                 TextButton(onClick = onBack) { Text("رجوع") }
             }
             Text("بيانات تظهر في ترويسة التقارير والطباعة.", style = MaterialTheme.typography.bodySmall)
