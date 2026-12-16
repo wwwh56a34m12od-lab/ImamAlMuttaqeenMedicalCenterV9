@@ -82,20 +82,19 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
-      - name: Verify KVM acceleration is available
+      - name: Detect KVM availability without blocking the test
         shell: bash
         run: |
-          set -euo pipefail
+          set +e
           echo "Runner: $(uname -a)"
           echo "CPU virtualization flags:"
           grep -m1 -oE '(^| )(vmx|svm)( |$)' /proc/cpuinfo || true
-          echo "KVM device:"
-          ls -l /dev/kvm
-          test -c /dev/kvm
-          test -r /dev/kvm
-          test -w /dev/kvm
-          emulator -accel-check
-          echo "KVM_ACCELERATION=AVAILABLE"
+          if test -c /dev/kvm && test -r /dev/kvm && test -w /dev/kvm; then
+            emulator -accel-check
+            echo "KVM_ACCELERATION=AVAILABLE"
+          else
+            echo "KVM_ACCELERATION=UNAVAILABLE; continuing with software emulation"
+          fi
 
       - name: Run Android instrumentation tests on an isolated emulator
         uses: reactivecircus/android-emulator-runner@v2
@@ -105,12 +104,12 @@ jobs:
           arch: x86_64
           profile: pixel_2
           disable-animations: true
-          disable-linux-hw-accel: false
+          disable-linux-hw-accel: true
           cores: 2
           ram-size: 2048M
           heap-size: 512M
           emulator-boot-timeout: 900
-          emulator-options: "-accel on -no-snapshot -no-window -no-audio -no-boot-anim -camera-back none -gpu swiftshader_indirect"
+          emulator-options: "-no-snapshot -no-window -no-audio -no-boot-anim -camera-back none -gpu swiftshader_indirect"
           working-directory: source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9
           script: gradle :app:connectedDebugAndroidTest --no-daemon --max-workers=2 --stacktrace
 
