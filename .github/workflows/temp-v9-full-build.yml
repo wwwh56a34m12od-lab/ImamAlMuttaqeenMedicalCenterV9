@@ -213,9 +213,13 @@ jobs:
               "import androidx.compose.ui.res.painterResource",
               "import com.imam.muttaqeen.v9.R",
           ]
+          design_lines = design.splitlines()
+          package_index = next(i for i, line in enumerate(design_lines) if line.startswith("package "))
           for item in imports:
-              if item not in design:
-                  design = design.replace("package com.imam.muttaqeen.v9.core.designsystem\\n", "package com.imam.muttaqeen.v9.core.designsystem\\n\\n" + item + "\\n", 1)
+              if item not in design_lines:
+                  design_lines.insert(package_index + 1, item)
+                  package_index += 1
+          design = "\\n".join(design_lines) + "\\n"
           old_title = """            Text(
                           text = title,
                           style = MaterialTheme.typography.titleLarge,
@@ -243,9 +247,13 @@ jobs:
           login_file = Path("source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/src/main/java/com/imam/muttaqeen/v9/feature/authentication/LoginScreen.kt")
           login = login_file.read_text(encoding="utf-8")
           login_imports = ["import androidx.compose.foundation.Image", "import androidx.compose.foundation.layout.Spacer", "import androidx.compose.foundation.layout.height", "import androidx.compose.foundation.layout.size", "import androidx.compose.ui.Modifier", "import androidx.compose.ui.layout.ContentScale", "import androidx.compose.ui.res.painterResource", "import androidx.compose.ui.unit.dp", "import com.imam.muttaqeen.v9.R"]
+          login_lines = login.splitlines()
+          login_package_index = next(i for i, line in enumerate(login_lines) if line.startswith("package "))
           for item in login_imports:
-              if item not in login:
-                  login = login.replace("package com.imam.muttaqeen.v9.feature.authentication\\n", "package com.imam.muttaqeen.v9.feature.authentication\\n\\n" + item + "\\n", 1)
+              if item not in login_lines:
+                  login_lines.insert(login_package_index + 1, item)
+                  login_package_index += 1
+          login = "\\n".join(login_lines) + "\\n"
           if "R.drawable.ic_center_logo" not in login:
               start = login.find("    Column(")
               body = login.find("    ) {", start)
