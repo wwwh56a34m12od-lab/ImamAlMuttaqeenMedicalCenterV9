@@ -1,4 +1,7 @@
 package com.imam.muttaqeen.v9.feature.laboratory
+import com.imam.muttaqeen.v9.data.repository.LabResultDisplayRow
+import com.imam.muttaqeen.v9.core.printing.PrintHelper
+import androidx.compose.ui.platform.LocalContext
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -51,6 +54,48 @@ private fun unitOptionsFor(code: String, defaultUnit: String): List<String> {
     return (listOf(defaultUnit) + options).filter { it.isNotBlank() }.distinct()
 }
 
+private fun htmlEscape(value: String): String = value
+    .replace("&", "&amp;")
+    .replace("<", "&lt;")
+    .replace(">", "&gt;")
+    .replace("\"", "&quot;")
+    .replace("'", "&#39;")
+
+private fun buildLabReportHtml(
+    patient: com.imam.muttaqeen.v9.data.local.entity.PatientEntity,
+    orderNumber: String,
+    details: List<LabItemDetails>,
+    rows: List<LabResultDisplayRow>,
+): String {
+    val byName = rows.associateBy { it.testName }
+    val age = ageMonthsFromBirth(patient.dateOfBirth)
+    val ageText = if (patient.dateOfBirth == null) "غير محدد" else "${age / 12} سنة و ${age % 12} شهر"
+    val groups = details.groupBy { labSectionTitle(it.test.code) }
+    return buildString {
+        append("<h2 style='text-align:center'>نتائج الفحوصات المخبرية / Laboratory Results</h2>")
+        append("<table><tr><th>اسم المريض</th><td>${htmlEscape(patient.fullName)}</td><th>رقم الملف</th><td>${htmlEscape(patient.fileNumber)}</td></tr>")
+        append("<tr><th>العمر</th><td>${htmlEscape(ageText)}</td><th>الجنس</th><td>${if (patient.gender == "male") "ذكر" else "أنثى"}</td></tr>")
+        append("<tr><th>رقم الطلب</th><td>${htmlEscape(orderNumber)}</td><th>التاريخ</th><td>${htmlEscape(DateUtils.formatDate(System.currentTimeMillis()))}</td></tr></table>")
+        groups.forEach { (section, tests) ->
+            append("<div class='section-title'>${htmlEscape(section)}</div>")
+            append("<table><thead><tr><th>الفحص / Test</th><th>النتيجة / Result</th><th>الوحدة / Unit</th><th>المدى المرجعي / Reference</th><th>الحالة</th></tr></thead><tbody>")
+            tests.forEach { item ->
+                val result = item.result
+                val value = result?.numericValue?.toString() ?: result?.textValue ?: result?.qualitativeValue ?: "—"
+                val unit = result?.unit ?: item.test.unit.orEmpty()
+                val ref = byName[item.test.nameAr]
+                val range = ref?.range?.takeIf { it != "لقطة المعدل غير متاحة" } ?: "غير محدد"
+                val flag = ref?.flag ?: "غير مصنف"
+                val status = when { result == null -> "لم تسجل"; result.isReviewed -> "تمت المراجعة"; else -> "بانتظار المراجعة" }
+                append("<tr><td>${htmlEscape(item.test.nameAr)}<div class='small'>${htmlEscape(item.test.nameEn)}</div></td>")
+                append("<td>${htmlEscape(value)}</td><td>${htmlEscape(unit)}</td><td>${htmlEscape(range)}</td><td>${htmlEscape(flag)} • ${htmlEscape(status)}</td></tr>")
+            }
+            append("</tbody></table>")
+        }
+        append("<table style='margin-top:24px'><tr><td style='height:55px'>توقيع فني المختبر: __________________</td><td>اعتماد الطبيب: __________________</td></tr></table>")
+    }
+}
+
 private fun ageMonthsFromBirth(dateOfBirth: Long?): Int {
     if (dateOfBirth == null) return 0
     val birth = Calendar.getInstance().apply { timeInMillis = dateOfBirth }
@@ -64,6 +109,7 @@ private fun ageMonthsFromBirth(dateOfBirth: Long?): Int {
 /** Offline lab requests, result entry, and explicit review. */
 @Composable
 fun LabScreen(onBack: () -> Unit, initialPatientId: Long? = null) {
+    val context = LocalContext.current
     val lab = ServiceLocator.repositories.labRepository
     val patientsRepo = ServiceLocator.repositories.patientRepository
     val tests by lab.observeTests().collectAsState(initial = emptyList())
@@ -235,6 +281,22 @@ fun LabScreen(onBack: () -> Unit, initialPatientId: Long? = null) {
                             }) { Text("اعتماد مراجعة النتيجة") }
                         } else Text("تمت مراجعة هذه النتيجة واعتمادها.")
                     }
+                }
+                if (orderId != null && details.isNotEmpty()) {
+                    Button(
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            scope.launch {
+                                runCatching {
+                                    val number = orders.firstOrNull { it.id == orderId }?.orderNumber.orEmpty()
+                                    val rows = lab.getOrderResultRows(orderId!!)
+                                    val report = buildLabReportHtml(patient, number, details, rows)
+                                    PrintHelper.printHtml(context, "نتائج المختبر - ${patient.fileNumber}", PrintHelper.letterheadHtml("", report))
+                                }.onFailure { message = "تعذرت طباعة النتائج: ${it.message ?: "خطأ"}" }
+                            }
+                        },
+                    ) { Text("طباعة تقرير نتائج المختبر") }
                 }
                 message?.let { Text(it, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 6.dp)) }
             }
