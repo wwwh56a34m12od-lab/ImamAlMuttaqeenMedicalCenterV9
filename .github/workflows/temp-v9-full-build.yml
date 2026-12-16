@@ -204,61 +204,10 @@ jobs:
           assert print_patch.is_file(), "ORIGINAL_LOGO_PRINT_HELPER_PATCH_MISSING"
           print_file.write_text(print_patch.read_text(encoding="utf-8"), encoding="utf-8")
           s2 = print_file.read_text(encoding="utf-8")
-          assert "BitmapFactory.decodeResource(context.resources, R.drawable.ic_center_logo)" in s2, "PRINT_HELPER_DOES_NOT_DRAW_ORIGINAL_LOGO"
-          design_file = Path("source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/src/main/java/com/imam/muttaqeen/v9/core/designsystem/MedicalComponents.kt")
-          design = design_file.read_text(encoding="utf-8")
-          imports = [
-              "import androidx.compose.foundation.Image",
-              "import androidx.compose.ui.layout.ContentScale",
-              "import androidx.compose.ui.res.painterResource",
-              "import com.imam.muttaqeen.v9.R",
-          ]
-          design_lines = design.splitlines()
-          package_index = next(i for i, line in enumerate(design_lines) if line.startswith("package "))
-          for item in imports:
-              if item not in design_lines:
-                  design_lines.insert(package_index + 1, item)
-                  package_index += 1
-          design = chr(10).join(design_lines) + chr(10)
-          title_marker = design.find("text = title")
-          title_start = design.rfind("Text(", 0, title_marker)
-          if title_marker < 0 or title_start < 0: raise SystemExit("MEDICAL_SCAFFOLD_TITLE_ANCHOR_MISSING")
-          line_start = design.rfind(chr(10), 0, title_start) + 1
-          indent = design[line_start:title_start]
-          nl = chr(10)
-          logo_header = indent + "Image(" + nl + indent + "    painter = painterResource(id = R.drawable.ic_center_logo)," + nl + indent + "    contentDescription = \"شعار مركز إمام المتقين\"," + nl + indent + "    modifier = Modifier.size(36.dp)," + nl + indent + "    contentScale = ContentScale.Fit," + nl + indent + ")" + nl + indent + "Spacer(Modifier.width(8.dp))" + nl
-          design = design[:line_start] + logo_header + design[line_start:title_start] + design[title_start:]
-          design_file.write_text(design, encoding="utf-8")
-          assert "R.drawable.ic_center_logo" in design, "COMMON_SCREEN_HEADER_LOGO_MISSING"
-          login_file = Path("source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/src/main/java/com/imam/muttaqeen/v9/feature/authentication/LoginScreen.kt")
-          login = login_file.read_text(encoding="utf-8")
-          login_imports = ["import androidx.compose.foundation.Image", "import androidx.compose.foundation.layout.Spacer", "import androidx.compose.foundation.layout.height", "import androidx.compose.foundation.layout.size", "import androidx.compose.ui.Modifier", "import androidx.compose.ui.layout.ContentScale", "import androidx.compose.ui.res.painterResource", "import androidx.compose.ui.unit.dp", "import com.imam.muttaqeen.v9.R"]
-          login_lines = login.splitlines()
-          login_package_index = next(i for i, line in enumerate(login_lines) if line.startswith("package "))
-          for item in login_imports:
-              if item not in login_lines:
-                  login_lines.insert(login_package_index + 1, item)
-                  login_package_index += 1
-          login = chr(10).join(login_lines) + chr(10)
-          if "R.drawable.ic_center_logo" not in login:
-              start = login.find("    Column(")
-              body = login.find("    ) {", start)
-              if start < 0 or body < 0: raise SystemExit("LOGIN_COLUMN_ANCHOR_MISSING")
-              body += len("    ) {")
-              image = """
-                  Image(
-                      painter = painterResource(id = R.drawable.ic_center_logo),
-                      contentDescription = "شعار مركز إمام المتقين الطبي",
-                      contentScale = ContentScale.Fit,
-                      modifier = Modifier.size(180.dp),
-                  )
-                  Spacer(Modifier.height(8.dp))
-          """
-              login = login[:body] + image + login[body:]
-              login_file.write_text(login, encoding="utf-8")
-          assert "R.drawable.ic_center_logo" in login, "LOGIN_LOGO_REFERENCE_MISSING"
-          assert "topInset = if (logo != null) 132 else 0" in s2, "PRINT_LOGO_CONTENT_CLEARANCE_MISSING"
-          assert "logoWidth = 120f" in s2, "PRINT_LOGO_DIMENSION_NOT_SET"
+          assert "WebView" in s2, "PRINT_HELPER_DOES_NOT_USE_HTML_RENDERING"
+          assert "src=\"drawable-nodpi/ic_center_logo.jpg\"" in s2, "PRINT_HELPER_ORIGINAL_LOGO_IMAGE_MISSING"
+          assert "file:///android_res/" in s2, "PRINT_HELPER_ANDROID_RESOURCE_BASE_MISSING"
+          assert "logo-mark" not in s2 and "✚" not in s2, "FAKE_PRINT_LOGO_REMAINS"
           assert "logo-mark" not in s2 and "✚" not in s2, "FAKE_PRINT_LOGO_REMAINS"
           launcher = root / "drawable/ic_launcher_foreground.xml"
           launcher.write_text('''<?xml version="1.0" encoding="utf-8"?>
