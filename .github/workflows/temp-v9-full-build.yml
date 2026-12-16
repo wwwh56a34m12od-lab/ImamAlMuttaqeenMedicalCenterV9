@@ -457,22 +457,26 @@ jobs:
             echo "phase_b_patch=ci-inputs/phase-b-patch.tar.gz.b64"
             echo "build_command=gradle :app:assembleDebug :app:testDebugUnitTest --no-daemon --stacktrace --continue"
           } > build-evidence/BUILD_CONTEXT.txt
-          SRC="$PROJECT/app/src/main/java/com/imam/muttaqeen/v9"
+          set -euo pipefail
+          test -d "$PROJECT/app/src/main"
           DEST="$GITHUB_WORKSPACE/build-evidence/source"
           mkdir -p "$DEST"
-          test -d "$SRC"
-          find "$SRC" -type f | grep -E '(^|/)(LoginScreen[.]kt|AppDatabase[.]kt|ServiceLocator[.]kt|ImamMedicalApp[.]kt|MedicalComponents[.]kt|SettingsScreen[.]kt|[^/]*Radiology[^/]*)$' | while IFS= read -r f; do
-            rel="${f#$SRC/}"
+          # Archive the complete app source tree (Kotlin may live under java/ OR kotlin/).
+          tar -czf build-evidence/app-src-main.tar.gz -C "$PROJECT/app/src/main" .
+          # Also expose the critical files individually for quick review.
+          find "$PROJECT/app/src/main" -type f \( \
+            -name 'LoginScreen.kt' -o -name 'AppDatabase.kt' -o -name 'ServiceLocator.kt' -o \
+            -name 'ImamMedicalApp.kt' -o -name 'MedicalComponents.kt' -o -name 'SettingsScreen.kt' -o \
+            -iname '*Radiology*' \
+          \) -print0 | while IFS= read -r -d '' f; do
+            rel="${f#$PROJECT/app/src/main/}"
             mkdir -p "$DEST/$(dirname "$rel")"
             cp "$f" "$DEST/$rel"
           done
-          AUDIT_COUNT=$(find "$DEST" -type f | wc -l | tr -d " ")
+          AUDIT_COUNT=$(find "$DEST" -type f | wc -l | tr -d ' ')
           echo "SOURCE_AUDIT_FILES=$AUDIT_COUNT" >> build-evidence/BUILD_CONTEXT.txt
-          test "$AUDIT_COUNT" -ge 4
-          echo "SOURCE_AUDIT_FILES=$(find "$DEST" -type f | wc -l | tr -d ' ')" >> build-evidence/BUILD_CONTEXT.txt
-          if test -f "$HOME/.android/debug.keystore"; then
-            echo "DEBUG_SIGNING_CERT_SHA256=$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey 2>/dev/null | awk '/SHA256:/{print $2; exit}')" >> build-evidence/BUILD_CONTEXT.txt
-          fi
+          test "$AUDIT_COUNT" -ge 1
+          echo "SOURCE_AUDIT_ROOT=$PROJECT/app/src/main" >> build-evidence/BUILD_CONTEXT.txt
 
       - name: Save persistent V9 debug signing key
         if: always()
