@@ -247,6 +247,9 @@ jobs:
           set -euo pipefail
           PROJECT="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9"
           bash ci-inputs/apply-feature-screen-integration.sh "$PROJECT"
+          LOGIN="$PROJECT/app/src/main/java/com/imam/muttaqeen/v9/feature/authentication/LoginScreen.kt"
+          grep -q "R.drawable.ic_center_logo" "$LOGIN"
+          echo "LOGIN_SCREEN_ORIGINAL_LOGO=PASS"
           SETTINGS="$PROJECT/app/src/main/java/com/imam/muttaqeen/v9/feature/settings/SettingsScreen.kt"
           grep -q "R.drawable.ic_center_logo" "$SETTINGS"
           echo "SETTINGS_SCREEN_ORIGINAL_LOGO=PASS"
