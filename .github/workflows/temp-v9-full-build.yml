@@ -279,13 +279,38 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .v9-signing/debug.keystore
-          key: v9-debug-signing-key-${{ runner.os }}-stable-v1
+          key: v9-debug-signing-key-${{ runner.os }}-stable-v2
 
       - name: Install cached V9 debug signing key
         shell: bash
         run: |
+          set -euo pipefail
           mkdir -p "$HOME/.android"
-          if test -f .v9-signing/debug.keystore; then cp .v9-signing/debug.keystore "$HOME/.android/debug.keystore"; fi
+          if test -f .v9-signing/debug.keystore; then
+            cp .v9-signing/debug.keystore "$HOME/.android/debug.keystore"
+          fi
+
+      - name: Ensure stable V9 debug signing key exists before build
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.android" .v9-signing
+          if ! test -s "$HOME/.android/debug.keystore"; then
+            keytool -genkeypair -v \
+              -keystore "$HOME/.android/debug.keystore" \
+              -storetype JKS \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          install -D "$HOME/.android/debug.keystore" .v9-signing/debug.keystore
+          keytool -list -v -keystore "$HOME/.android/debug.keystore" \
+            -storepass android -alias androiddebugkey |
+            awk '/SHA256:/{print "DEBUG_SIGNING_CERT_SHA256=" $2; exit}'
 
       - name: Set up Gradle 8.11.1
         uses: gradle/actions/setup-gradle@v4
@@ -364,7 +389,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: .v9-signing/debug.keystore
-          key: v9-debug-signing-key-${{ runner.os }}-stable-v1
+          key: v9-debug-signing-key-${{ runner.os }}-stable-v2
 
       - name: Upload complete build logs, reports, test results, and APK if produced
         if: always()
