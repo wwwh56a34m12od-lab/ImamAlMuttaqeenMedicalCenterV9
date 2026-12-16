@@ -15,7 +15,7 @@ copy_patch() {
   echo "FEATURE_SCREEN_OVERLAY=$dest"
 }
 for f in \
-  DiagnosisScreen.kt DictionaryScreen.kt RadiologyScreen.kt \
+  LoginScreen.kt DiagnosisScreen.kt DictionaryScreen.kt RadiologyScreen.kt \
   PharmacyScreen.kt PrescriptionScreen.kt InventoryScreen.kt \
   MaternityScreen.kt VaccinesScreen.kt NutritionScreen.kt \
   EmployeeScreen.kt AccountingScreen.kt SettingsScreen.kt \
