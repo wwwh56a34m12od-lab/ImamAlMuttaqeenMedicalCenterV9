@@ -219,13 +219,14 @@ jobs:
               if item not in design_lines:
                   design_lines.insert(package_index + 1, item)
                   package_index += 1
-          design = "\\n".join(design_lines) + "\\n"
+          design = chr(10).join(design_lines) + chr(10)
           title_marker = design.find("text = title")
           title_start = design.rfind("Text(", 0, title_marker)
           if title_marker < 0 or title_start < 0: raise SystemExit("MEDICAL_SCAFFOLD_TITLE_ANCHOR_MISSING")
-          line_start = design.rfind("\\n", 0, title_start) + 1
+          line_start = design.rfind(chr(10), 0, title_start) + 1
           indent = design[line_start:title_start]
-          logo_header = indent + "Image(\\n" + indent + "    painter = painterResource(id = R.drawable.ic_center_logo),\\n" + indent + "    contentDescription = \"شعار مركز إمام المتقين\",\\n" + indent + "    modifier = Modifier.size(36.dp),\\n" + indent + "    contentScale = ContentScale.Fit,\\n" + indent + ")\\n" + indent + "Spacer(Modifier.width(8.dp))\\n"
+          nl = chr(10)
+          logo_header = indent + "Image(" + nl + indent + "    painter = painterResource(id = R.drawable.ic_center_logo)," + nl + indent + "    contentDescription = \"شعار مركز إمام المتقين\"," + nl + indent + "    modifier = Modifier.size(36.dp)," + nl + indent + "    contentScale = ContentScale.Fit," + nl + indent + ")" + nl + indent + "Spacer(Modifier.width(8.dp))" + nl
           design = design[:line_start] + logo_header + design[line_start:title_start] + design[title_start:]
           design_file.write_text(design, encoding="utf-8")
           assert "R.drawable.ic_center_logo" in design, "COMMON_SCREEN_HEADER_LOGO_MISSING"
@@ -238,7 +239,7 @@ jobs:
               if item not in login_lines:
                   login_lines.insert(login_package_index + 1, item)
                   login_package_index += 1
-          login = "\\n".join(login_lines) + "\\n"
+          login = chr(10).join(login_lines) + chr(10)
           if "R.drawable.ic_center_logo" not in login:
               start = login.find("    Column(")
               body = login.find("    ) {", start)
