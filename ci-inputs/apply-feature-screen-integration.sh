@@ -19,7 +19,7 @@ for f in \
   PharmacyScreen.kt PrescriptionScreen.kt InventoryScreen.kt \
   MaternityScreen.kt VaccinesScreen.kt NutritionScreen.kt \
   EmployeeScreen.kt AccountingScreen.kt SettingsScreen.kt \
-  UserManagementScreen.kt ReportsScreen.kt; do
+  UserManagementScreen.kt ReportsScreen.kt LabScreen.kt; do
   copy_patch "$f"
 done
 # Overlay the matching data/view-model implementations required by the integrated screens.
@@ -35,13 +35,13 @@ python3 - "$NAV" <<'PY'
 from pathlib import Path
 import sys
 p=Path(sys.argv[1]); s=p.read_text(encoding="utf-8")
-s=s.replace("import com.imam.muttaqeen.v9.feature.laboratory.LabScreen",
-            "import com.imam.muttaqeen.v9.feature.laboratory.LabManagementScreen")
+s=s.replace("import com.imam.muttaqeen.v9.feature.laboratory.LabManagementScreen",
+            "import com.imam.muttaqeen.v9.feature.laboratory.LabScreen")
 s=s.replace("LabScreen(onBack = { navController.popBackStack() }, initialPatientId = id)",
             "LabManagementScreen(patientId = id, onBack = { navController.popBackStack() })")
-s=s.replace('LabScreen(onBack = { navController.popBackStack() })',
-            'LabManagementScreen(onBack = { navController.popBackStack() })')
-if "LabScreen" in s: raise SystemExit("LAB_SCREEN_OLD_REFERENCE_REMAINS")
+s=s.replace('LabManagementScreen(onBack = { navController.popBackStack() })',
+            'LabScreen(onBack = { navController.popBackStack() })')
+if "LabManagementScreen" in s: raise SystemExit("LAB_MANAGEMENT_SCREEN_REFERENCE_REMAINS")
 for route in ['dictionary','laboratory','radiology','pharmacy','inventory','accounting','reports','settings','users']:
     marker=f'composable("{route}")'
     if marker not in s: raise SystemExit(f"MISSING_ROUTE={route}")
