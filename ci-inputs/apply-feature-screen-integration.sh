@@ -30,6 +30,22 @@ for f in \
   copy_patch "$f"
 done
 copy_patch NavHost.kt
+LAB_REPO="$BASE/com/imam/muttaqeen/v9/data/repository/LabRepository.kt"
+python3 - "$LAB_REPO" <<'PY'
+from pathlib import Path
+import sys
+p = Path(sys.argv[1])
+s = p.read_text(encoding="utf-8")
+old = """        val snapshot = ReferenceRangeSnapshot(selected?.id, selected?.minValue, selected?.maxValue, test.unit.orEmpty(), selected?.method ?: method, gender, ageMonths)
+        return dao.saveResult(result.copy(unit=test.unit, referenceRangeId=selected?.id, notes=LabReferenceEvaluator.encodeSnapshot(snapshot, result.notes)))"""
+new = """        val selectedUnit = result.unit?.takeIf { it.isNotBlank() } ?: test.unit.orEmpty()
+        val snapshot = ReferenceRangeSnapshot(selected?.id, selected?.minValue, selected?.maxValue, selectedUnit, selected?.method ?: method, gender, ageMonths)
+        return dao.saveResult(result.copy(unit=selectedUnit, referenceRangeId=selected?.id, notes=LabReferenceEvaluator.encodeSnapshot(snapshot, result.notes)))"""
+if old not in s:
+    raise SystemExit("LAB_REFERENCE_SNAPSHOT_UNIT_ANCHOR_MISSING")
+p.write_text(s.replace(old, new, 1), encoding="utf-8")
+print("LAB_SELECTED_UNIT_SNAPSHOT=PASS")
+PY
 NAV="$BASE/com/imam/muttaqeen/v9/core/navigation/NavHost.kt"
 python3 - "$NAV" <<'PY'
 from pathlib import Path
