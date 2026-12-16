@@ -22,6 +22,26 @@ import java.util.Calendar
 
 private data class LabItemDetails(val item: LabOrderItemEntity, val test: LabTestEntity, val result: LabResultEntity?)
 
+
+private fun unitOptionsFor(code: String, defaultUnit: String): List<String> {
+    val options = when (code) {
+        "WBC", "PLT" -> listOf("10^3/µL", "10^9/L")
+        "RBC" -> listOf("10^6/µL", "10^12/L")
+        "HGB" -> listOf("g/dL", "g/L")
+        "GLU-FAST", "GLU-RAND", "CHOL", "TG", "HDL", "LDL" -> listOf("mg/dL", "mmol/L")
+        "UREA" -> listOf("mg/dL", "mmol/L")
+        "CREAT", "URIC" -> listOf("mg/dL", "µmol/L")
+        "CALCIUM" -> listOf("mg/dL", "mmol/L")
+        "BIL-T", "BIL-D" -> listOf("mg/dL", "µmol/L")
+        "ALT", "AST", "ALP" -> listOf("U/L", "µkat/L")
+        "NA", "K", "CL" -> listOf("mmol/L", "mEq/L")
+        "TSH" -> listOf("µIU/mL", "mIU/L")
+        "FT4" -> listOf("ng/dL", "pmol/L")
+        else -> listOf(defaultUnit)
+    }
+    return (listOf(defaultUnit) + options).filter { it.isNotBlank() }.distinct()
+}
+
 private fun ageMonthsFromBirth(dateOfBirth: Long?): Int {
     if (dateOfBirth == null) return 0
     val birth = Calendar.getInstance().apply { timeInMillis = dateOfBirth }
@@ -51,6 +71,7 @@ fun LabScreen(onBack: () -> Unit, initialPatientId: Long? = null) {
     var itemId by remember { mutableStateOf<Long?>(null) }
     var value by remember { mutableStateOf("") }
     var resultNotes by remember { mutableStateOf("") }
+    var resultUnit by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
         runCatching { lab.ensureDefaultTests() }.onFailure { message = "تعذر تجهيز الفحوص: ${it.message ?: "خطأ"}" }
@@ -70,6 +91,7 @@ fun LabScreen(onBack: () -> Unit, initialPatientId: Long? = null) {
             val r = rows.firstOrNull { it.item.id == itemId }?.result
             value = r?.numericValue?.toString() ?: r?.textValue ?: r?.qualitativeValue.orEmpty()
             resultNotes = r?.notes.orEmpty()
+            resultUnit = r?.unit ?: rows.firstOrNull { it.item.id == itemId }?.test?.unit.orEmpty()
         }.onFailure { message = "تعذر تحميل الطلب: ${it.message ?: "خطأ"}" }
     }
     val patient = patients.firstOrNull { it.id == patientId }
@@ -129,6 +151,7 @@ fun LabScreen(onBack: () -> Unit, initialPatientId: Long? = null) {
                             itemId = d.item.id
                             value = d.result?.numericValue?.toString() ?: d.result?.textValue ?: d.result?.qualitativeValue.orEmpty()
                             resultNotes = d.result?.notes.orEmpty()
+                            resultUnit = d.result?.unit ?: d.test.unit.orEmpty()
                         }) {
                             Column(Modifier.padding(9.dp)) {
                                 Text(d.test.nameAr, style = MaterialTheme.typography.titleSmall)
@@ -143,7 +166,18 @@ fun LabScreen(onBack: () -> Unit, initialPatientId: Long? = null) {
                     if (selected != null) {
                         Text("الفحص المحدد: ${selected.test.nameAr}", style = MaterialTheme.typography.titleSmall)
                         if (selected.result == null) {
-                            OutlinedTextField(value, { value = it }, label = { Text(if (selected.test.resultDisplayMode == "numeric") "النتيجة الرقمية ${selected.test.unit.orEmpty()}" else "النتيجة النصية") }, modifier = Modifier.fillMaxWidth())
+                            val unitChoices = unitOptionsFor(selected.test.code, selected.test.unit.orEmpty())
+                            if (selected.test.resultDisplayMode == "numeric" && unitChoices.size > 1) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text("الوحدة:", style = MaterialTheme.typography.bodySmall)
+                                    unitChoices.forEach { option ->
+                                        TextButton(onClick = { resultUnit = option }) {
+                                            Text(if (resultUnit == option) "✓ $option" else option)
+                                        }
+                                    }
+                                }
+                            }
+                            OutlinedTextField(value, { value = it }, label = { Text(if (selected.test.resultDisplayMode == "numeric") "النتيجة الرقمية $resultUnit" else "النتيجة النصية") }, modifier = Modifier.fillMaxWidth())
                             OutlinedTextField(resultNotes, { resultNotes = it }, label = { Text("ملاحظات النتيجة") }, modifier = Modifier.fillMaxWidth())
                             Button(enabled = value.isNotBlank() && !busy, modifier = Modifier.fillMaxWidth(), onClick = {
                                 val number = if (selected.test.resultDisplayMode == "numeric") value.trim().toDoubleOrNull() else null
@@ -155,7 +189,7 @@ fun LabScreen(onBack: () -> Unit, initialPatientId: Long? = null) {
                                             orderItemId = selected.item.id, testId = selected.test.id, numericValue = number,
                                             textValue = if (selected.test.resultDisplayMode == "text") value.trim() else null,
                                             qualitativeValue = if (selected.test.resultDisplayMode == "qualitative") value.trim() else null,
-                                            unit = selected.test.unit, notes = resultNotes.trim().ifBlank { null },
+                                            unit = resultUnit.ifBlank { selected.test.unit }, notes = resultNotes.trim().ifBlank { null },
                                         )
                                         runCatching {
                                             val currentStatus = orders.firstOrNull { it.id == orderId }?.status
