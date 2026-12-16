@@ -200,17 +200,14 @@ jobs:
           print("ORIGINAL_CENTER_LOGO_SHA256=" + hashlib.sha256(logo.read_bytes()).hexdigest())
           print("FAKE_SHIELD_VECTOR_REMOVED=" + str(not fake_vector.exists()))
           print_file = Path("source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/src/main/java/com/imam/muttaqeen/v9/core/printing/PrintHelper.kt")
-          s = print_file.read_text(encoding="utf-8")
-          s2 = "\n".join(line for line in s.splitlines() if ".logo-mark {" not in line)
-          s2 = s2.replace('                  <div class="logo-mark">✚</div><div class="center-name">مركز إمام المتقين الطبي</div>', '                  <div class="center-name">مركز إمام المتقين الطبي</div>')
-          s2 = s2.replace("val logoWidth = 150f", "val logoWidth = 120f")
-          if s2 == s:
-              raise SystemExit("PRINT_PLACEHOLDER_REPLACEMENT_NOT_APPLIED")
-          if "BitmapFactory.decodeResource(context.resources, R.drawable.ic_center_logo)" not in s2:
-              raise SystemExit("PRINT_HELPER_DOES_NOT_DRAW_THE_ORIGINAL_LOGO_BITMAP")
-          if "logo-mark" in s2 or "✚" in s2:
-              raise SystemExit("FAKE_PRINT_LOGO_REMAINS")
-          print_file.write_text(s2, encoding="utf-8")
+          print_patch = Path("repair-patches/PrintHelper.kt")
+          assert print_patch.is_file(), "ORIGINAL_LOGO_PRINT_HELPER_PATCH_MISSING"
+          print_file.write_text(print_patch.read_text(encoding="utf-8"), encoding="utf-8")
+          s2 = print_file.read_text(encoding="utf-8")
+          assert "BitmapFactory.decodeResource(context.resources, R.drawable.ic_center_logo)" in s2, "PRINT_HELPER_DOES_NOT_DRAW_ORIGINAL_LOGO"
+          assert "topInsetPx = if (logo != null) 132 else 0" in s2, "PRINT_LOGO_CONTENT_CLEARANCE_MISSING"
+          assert "logoWidth = 120f" in s2, "PRINT_LOGO_DIMENSION_NOT_SET"
+          assert "logo-mark" not in s2 and "✚" not in s2, "FAKE_PRINT_LOGO_REMAINS"
           launcher = root / "drawable/ic_launcher_foreground.xml"
           launcher.write_text('''<?xml version="1.0" encoding="utf-8"?>
           <bitmap xmlns:android="http://schemas.android.com/apk/res/android"
