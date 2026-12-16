@@ -105,6 +105,7 @@ jobs:
           arch: x86_64
           profile: pixel_2
           disable-animations: true
+          disable-linux-hw-accel: false
           cores: 2
           ram-size: 2048M
           heap-size: 512M
