@@ -255,6 +255,7 @@ fun AccountingScreen(onBack: () -> Unit) {
                                 date = DateUtils.formatDate(System.currentTimeMillis()),
                                 patientName = patient?.fullName.orEmpty(),
                                 fileNumber = patient?.fileNumber.orEmpty(),
+                                amountLabel = if (lastReceiptInvoiceId == id) "المبلغ المستلم في هذه العملية" else "إجمالي المبلغ المدفوع",
                                 amount = amount,
                                 accountName = account,
                                 notes = "إيصال داخلي مرتبط بالفاتورة رقم ${invoice.invoiceNumber}",
@@ -382,6 +383,7 @@ private fun internalReceiptHtml(
     date: String,
     patientName: String,
     fileNumber: String,
+    amountLabel: String,
     amount: Double,
     accountName: String,
     notes: String,
@@ -391,7 +393,7 @@ private fun internalReceiptHtml(
     <table>
       <tr><th>اسم المريض</th><td>${htmlEscape(patientName)}</td></tr>
       <tr><th>رقم الملف</th><td>${htmlEscape(fileNumber)}</td></tr>
-      <tr><th>المبلغ المستلم</th><td><b>${money(amount)} ريال</b></td></tr>
+      <tr><th>${htmlEscape(amountLabel)}</th><td><b>${money(amount)} ريال</b></td></tr>
       <tr><th>مقابل</th><td>خدمات طبية مسجلة في الفاتورة</td></tr>
       <tr><th>استلم في حساب</th><td>${htmlEscape(accountName)}</td></tr>
       <tr><th>ملاحظات</th><td>${htmlEscape(notes).ifBlank { "—" }}</td></tr>
