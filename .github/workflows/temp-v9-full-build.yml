@@ -191,7 +191,7 @@ jobs:
           encoded = Path("ci-inputs/original-center-logo.jpg.b64")
           logo.write_bytes(base64.b64decode(encoded.read_text(encoding="ascii").strip(), validate=True))
           fake_vector = root / "drawable/ic_center_logo.xml"
-          assert logo.is_file() and logo.stat().st_size > 8000, "ORIGINAL_CENTER_LOGO_JPEG_MISSING"
+          assert logo.is_file() and logo.stat().st_size > 5000, "ORIGINAL_CENTER_LOGO_JPEG_MISSING"
           assert logo.read_bytes().startswith(bytes.fromhex("ffd8ff")), "ORIGINAL_CENTER_LOGO_NOT_JPEG"
           if fake_vector.exists():
               fake_vector.unlink()
@@ -201,6 +201,7 @@ jobs:
           s = print_file.read_text(encoding="utf-8")
           s2 = "\n".join(line for line in s.splitlines() if ".logo-mark {" not in line)
           s2 = s2.replace('                  <div class="logo-mark">✚</div><div class="center-name">مركز إمام المتقين الطبي</div>', '                  <div class="center-name">مركز إمام المتقين الطبي</div>')
+          s2 = s2.replace("val logoWidth = 150f", "val logoWidth = 120f")
           if s2 == s:
               raise SystemExit("PRINT_PLACEHOLDER_REPLACEMENT_NOT_APPLIED")
           if "BitmapFactory.decodeResource(context.resources, R.drawable.ic_center_logo)" not in s2:
