@@ -239,7 +239,6 @@ fun RadiologyScreen(onBack: () -> Unit, initialPatientId: Long? = null) {
                                                 reportedAt = System.currentTimeMillis(),
                                             )
                                             val newId = repository.saveReport(item)
-                                            repository.updateOrderStatus(order.id, "completed")
                                             item.copy(id = newId)
                                         }.onSuccess {
                                             report = it
