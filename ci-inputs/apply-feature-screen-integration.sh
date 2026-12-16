@@ -137,6 +137,10 @@ for code in CBC-BT DIFF-NEUT CHEM-ALP SERO-WIDAL-O STOOL-ASCARIS URINE-RBC; do
 done
 grep -q "PrintHelper.printHtml" "$LAB_SCREEN"
 grep -q "WebView" "$ROOT/repair-patches/PrintHelper.kt"
+ACCOUNTING="$BASE/com/imam/muttaqeen/v9/feature/accounting/AccountingScreen.kt"
+grep -q "PrintHelper.printHtml" "$ACCOUNTING"
+grep -q "internalReceiptHtml" "$ACCOUNTING"
+echo "INTERNAL_RECEIPT_PRINTING=PASS"
 echo "LAB_RESULT_ENTRY_UNITS_AND_FULL_CATALOG=PASS"
 NAV="$BASE/com/imam/muttaqeen/v9/core/navigation/NavHost.kt"
 python3 - "$NAV" <<'PY'
