@@ -22,6 +22,13 @@ for f in \
   UserManagementScreen.kt ReportsScreen.kt; do
   copy_patch "$f"
 done
+# Overlay the matching data/view-model implementations required by the integrated screens.
+for f in \
+  AccountingViewModel.kt AccountingDao.kt AccountingRepository.kt \
+  PharmacyDao.kt PharmacyRepository.kt \
+  PrintHelper.kt HtmlRasterizer.kt; do
+  copy_patch "$f"
+done
 copy_patch NavHost.kt
 NAV="$BASE/com/imam/muttaqeen/v9/core/navigation/NavHost.kt"
 python3 - "$NAV" <<'PY'
