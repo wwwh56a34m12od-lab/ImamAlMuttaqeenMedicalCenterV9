@@ -243,6 +243,29 @@ fun AccountingScreen(onBack: () -> Unit) {
                 if (invoice != null) {
                     Text("سداد الفاتورة ${invoice.invoiceNumber}", style = MaterialTheme.typography.titleMedium)
                     Text("المتبقي: ${money((invoice.totalAmount - invoice.discount - invoice.paidAmount).coerceAtLeast(0.0))}")
+                    Button(
+                        enabled = invoice.paidAmount > 0.0,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            val patient = patients.firstOrNull { it.id == invoice.patientId }
+                            val amount = if (lastReceiptInvoiceId == id) lastReceiptAmount ?: invoice.paidAmount else invoice.paidAmount
+                            val account = if (lastReceiptInvoiceId == id) lastReceiptAccountName else "—"
+                            val html = internalReceiptHtml(
+                                receiptNumber = invoice.invoiceNumber,
+                                date = DateUtils.formatDate(System.currentTimeMillis()),
+                                patientName = patient?.fullName.orEmpty(),
+                                fileNumber = patient?.fileNumber.orEmpty(),
+                                amount = amount,
+                                accountName = account,
+                                notes = "إيصال داخلي مرتبط بالفاتورة رقم ${invoice.invoiceNumber}",
+                            )
+                            PrintHelper.printHtml(
+                                context,
+                                "إيصال استلام داخلي - ${invoice.invoiceNumber}",
+                                PrintHelper.letterheadHtml("", html),
+                            )
+                        },
+                    ) { Text("طباعة إيصال الاستلام الداخلي") }
                     OutlinedTextField(paymentAmount, { paymentAmount = it }, label = { Text("مبلغ السداد") }, modifier = Modifier.fillMaxWidth())
                     Text("اختر حساب القبض:")
                     accounts.forEach { account ->
