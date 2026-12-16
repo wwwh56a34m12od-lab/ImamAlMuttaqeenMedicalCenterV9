@@ -158,20 +158,23 @@ fun LabScreen(onBack: () -> Unit, initialPatientId: Long? = null) {
                 }
                 if (orderId != null) {
                     SectionHeader("نتائج الطلب")
-                    details.forEach { d ->
-                        Card(Modifier.fillMaxWidth().padding(bottom = 4.dp).clickable {
-                            itemId = d.item.id
-                            value = d.result?.numericValue?.toString() ?: d.result?.textValue ?: d.result?.qualitativeValue.orEmpty()
-                            resultNotes = d.result?.notes.orEmpty()
-                            resultUnit = d.result?.unit ?: d.test.unit.orEmpty()
-                        }) {
-                            Column(Modifier.padding(9.dp)) {
-                                Text(d.test.nameAr, style = MaterialTheme.typography.titleSmall)
-                                Text(when {
-                                    d.result == null -> "بانتظار إدخال النتيجة"
-                                    d.result.isReviewed -> "النتيجة: ${d.result.numericValue ?: d.result.textValue ?: d.result.qualitativeValue} • تمت المراجعة"
-                                    else -> "النتيجة: ${d.result.numericValue ?: d.result.textValue ?: d.result.qualitativeValue} • بانتظار المراجعة"
-                                }, style = MaterialTheme.typography.bodySmall)
+                    details.groupBy { labSectionTitle(it.test.code) }.forEach { (section, sectionDetails) ->
+                        SectionHeader(section)
+                        sectionDetails.forEach { d ->
+                            Card(Modifier.fillMaxWidth().padding(bottom = 4.dp).clickable {
+                                itemId = d.item.id
+                                value = d.result?.numericValue?.toString() ?: d.result?.textValue ?: d.result?.qualitativeValue.orEmpty()
+                                resultNotes = d.result?.notes.orEmpty()
+                                resultUnit = d.result?.unit ?: d.test.unit.orEmpty()
+                            }) {
+                                Column(Modifier.padding(9.dp)) {
+                                    Text(d.test.nameAr, style = MaterialTheme.typography.titleSmall)
+                                    Text(when {
+                                        d.result == null -> "بانتظار إدخال النتيجة"
+                                        d.result.isReviewed -> "النتيجة: ${d.result.numericValue ?: d.result.textValue ?: d.result.qualitativeValue} • تمت المراجعة"
+                                        else -> "النتيجة: ${d.result.numericValue ?: d.result.textValue ?: d.result.qualitativeValue} • بانتظار المراجعة"
+                                    }, style = MaterialTheme.typography.bodySmall)
+                                }
                             }
                         }
                     }
