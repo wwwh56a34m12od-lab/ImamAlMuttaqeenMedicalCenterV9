@@ -55,8 +55,10 @@ object BackupArchiveManager {
             setProperty("database.sha256", sha256(dbFile))
             setProperty("images.count", records.size.toString())
         }
+        val relativePaths = records.map { "radiology/" + it.file.relativeTo(imageRoot).invariantSeparatorsPath }
+        require(relativePaths.distinct().size == relativePaths.size) { "يوجد أكثر من سجل يشير إلى ملف الصورة نفسه" }
         records.forEachIndexed { index, record ->
-            val relative = "radiology/" + record.file.relativeTo(imageRoot).invariantSeparatorsPath
+            val relative = relativePaths[index]
             require(!relative.contains("..")) { "مسار صورة غير آمن" }
             props.setProperty("image.$index.id", record.id.toString())
             props.setProperty("image.$index.path", relative)
@@ -91,9 +93,11 @@ object BackupArchiveManager {
         require(stage.isDirectory) { "تعذر إنشاء مساحة الاستعادة المؤقتة" }
         try {
             val zipNames = mutableSetOf<String>()
+            var totalExtractedBytes = 0L
             ZipInputStream(input.buffered()).use { zip ->
                 while (true) {
                     val entry = zip.nextEntry ?: break
+                    require(zipNames.size < 10002) { "عدد الملفات داخل الأرشيف يتجاوز الحد المسموح" }
                     val name = entry.name
                     require(!entry.isDirectory && !name.startsWith("/") && !name.contains("\\") &&
                         name.split("/").none { it == ".." || it.isBlank() }) { "مسار غير آمن داخل النسخة الاحتياطية" }
@@ -105,7 +109,16 @@ object BackupArchiveManager {
                     val target = File(stage, name)
                     require(target.canonicalPath.startsWith(stage.canonicalPath + File.separator)) { "تجاوز مسار الاستعادة" }
                     target.parentFile?.mkdirs()
-                    target.outputStream().use { zip.copyTo(it) }
+                    target.outputStream().use { sink ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            val read = zip.read(buffer)
+                            if (read < 0) break
+                            totalExtractedBytes += read
+                            require(totalExtractedBytes <= 1024L * 1024L * 1024L) { "حجم النسخة بعد فك الضغط يتجاوز 1 جيجابايت" }
+                            sink.write(buffer, 0, read)
+                        }
+                    }
                     zip.closeEntry()
                 }
             }
