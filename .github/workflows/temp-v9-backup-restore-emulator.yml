@@ -125,7 +125,42 @@ jobs:
       - name: Set up Android SDK and emulator image
         uses: android-actions/setup-android@v3
         with:
-          packages: "platform-tools platforms;android-35 build-tools;35.0.0 emulator system-images;android-35;google_apis;x86_64"
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0 emulator"
+
+      - name: Install Android 35 Google APIs system image with retry
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          if [[ -z "$SDK_ROOT" ]]; then
+            echo "ANDROID_SDK_ROOT_AND_ANDROID_HOME_ARE_EMPTY"
+            exit 1
+          fi
+          SDKMANAGER="$(command -v sdkmanager || true)"
+          if [[ -z "$SDKMANAGER" ]]; then
+            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -maxdepth 4 -type f -name sdkmanager -print -quit 2>/dev/null || true)"
+          fi
+          if [[ -z "$SDKMANAGER" ]]; then
+            echo "SDKMANAGER_NOT_FOUND"
+            exit 1
+          fi
+          installed=false
+          for attempt in 1 2 3; do
+            echo "SYSTEM_IMAGE_INSTALL_ATTEMPT=$attempt"
+            if "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "system-images;android-35;google_apis;x86_64"; then
+              installed=true
+              break
+            fi
+            echo "SYSTEM_IMAGE_INSTALL_ATTEMPT_FAILED=$attempt; clearing only SDK temporary download files before retry"
+            rm -f "$SDK_ROOT"/temp/*.zip "$SDK_ROOT"/temp/*.tmp 2>/dev/null || true
+            sleep 10
+          done
+          if [[ "$installed" != true ]]; then
+            echo "ANDROID_35_GOOGLE_APIS_IMAGE_INSTALL_FAILED_AFTER_3_ATTEMPTS"
+            exit 1
+          fi
+          test -d "$SDK_ROOT/system-images/android-35/google_apis/x86_64"
+          echo "ANDROID_35_GOOGLE_APIS_X86_64_IMAGE=INSTALLED"
 
       - name: Install Gradle 8.11.1
         uses: gradle/actions/setup-gradle@v4
