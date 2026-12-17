@@ -114,6 +114,50 @@ jobs:
           print("ISOLATED_TEST_SOURCE_SANA_RESOURCE=REMOVED_FROM_DISPLAY")
           PY
 
+      - name: Apply verified Room query and converter corrections to isolated test source only
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib, re
+          app = pathlib.Path("source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/src/main/java/com/imam/muttaqeen/v9")
+          # Long is already a Room-supported SQLite type. Identity Long? -> Long?
+          # converters are redundant and collide with one another in KSP.
+          p = app / "data/local/TypeConverters.kt"
+          s = p.read_text(encoding="utf-8")
+          s2, n = re.subn(r"(?m)^    @TypeConverter\n    fun (?:fromTimestamp|toTimestamp)\(value: Long\?\): Long\? = value\n\n?", "", s)
+          if n != 2:
+              raise SystemExit(f"EXPECTED_TWO_REDUNDANT_LONG_CONVERTERS; removed={n}")
+          p.write_text(s2, encoding="utf-8")
+          print("ROOM_LONG_IDENTITY_CONVERTERS=REMOVED_FROM_ISOLATED_COPY")
+
+          # PregnancyVisitEntity has visitId but no visitDate. Sort through its
+          # linked VisitEntity, which owns the visitDate column.
+          p = app / "data/local/dao/MaternityDao.kt"
+          s = p.read_text(encoding="utf-8")
+          old = '@Query("SELECT * FROM pregnancy_visits WHERE pregnancyId = :pregnancyId ORDER BY visitDate DESC")'
+          new = '@Query("SELECT pv.* FROM pregnancy_visits AS pv INNER JOIN visits AS v ON v.id = pv.visitId WHERE pv.pregnancyId = :pregnancyId ORDER BY v.visitDate DESC")'
+          if s.count(old) != 1:
+              raise SystemExit("EXPECTED_MATERNITY_QUERY_NOT_FOUND_EXACTLY_ONCE")
+          p.write_text(s.replace(old, new), encoding="utf-8")
+          print("PREGNANCY_VISIT_QUERY=JOINED_TO_VISITS_FOR_REAL_DATE_COLUMN")
+
+          # DeliveryRecordEntity declares tableName = delivery_records.
+          p = app / "data/local/dao/ReportDao.kt"
+          s = p.read_text(encoding="utf-8")
+          old = 'SELECT COUNT(*) FROM deliveries WHERE deliveryDate BETWEEN :from AND :to'
+          new = 'SELECT COUNT(*) FROM delivery_records WHERE deliveryDate BETWEEN :from AND :to'
+          if s.count(old) != 1:
+              raise SystemExit("EXPECTED_REPORT_DELIVERIES_QUERY_NOT_FOUND_EXACTLY_ONCE")
+          p.write_text(s.replace(old, new), encoding="utf-8")
+          print("DELIVERY_REPORT_QUERY=ALIGNED_WITH_DELIVERY_RECORDS_ENTITY")
+
+          # Print the exact resulting declarations/queries for audit.
+          for rel in ["data/local/TypeConverters.kt", "data/local/dao/MaternityDao.kt", "data/local/dao/ReportDao.kt"]:
+              q = app / rel
+              print(f"PATCHED_FILE={rel}; bytes={q.stat().st_size}")
+          PY
+
       - name: Diagnose malformed English string resource escapes
         shell: bash
         run: |
