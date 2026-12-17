@@ -76,6 +76,18 @@ if [[ "${V9_BACKUP_TEST_ONLY:-false}" == "true" ]]; then
   exit 0
 fi
 
+# In the full feature build, the Phase B laboratory screen must exist and be
+# reachable through the exact optional-patient route exposed by the dashboard.
+LAB_SCREEN="$BASE/com/imam/muttaqeen/v9/feature/laboratory/LabManagementScreen.kt"
+NAV="$BASE/com/imam/muttaqeen/v9/core/navigation/NavHost.kt"
+DASH="$BASE/com/imam/muttaqeen/v9/feature/dashboard/DashboardScreen.kt"
+test -s "$LAB_SCREEN" || { echo "REAL_LAB_SCREEN_MISSING=$LAB_SCREEN"; exit 1; }
+grep -q 'import com.imam.muttaqeen.v9.feature.laboratory.LabManagementScreen' "$NAV"
+grep -q 'route = "laboratory?patientId={patientId}"' "$NAV"
+grep -q 'LabManagementScreen(patientId = patientId' "$NAV"
+grep -q 'MenuItem("المختبر"' "$DASH"
+echo "REAL_LAB_SCREEN_NAVIGATION_AND_DASHBOARD=PASS"
+
 APP_GRADLE="$PROJECT/app/build.gradle.kts"
 python3 - "$APP_GRADLE" <<'PY'
 from pathlib import Path
