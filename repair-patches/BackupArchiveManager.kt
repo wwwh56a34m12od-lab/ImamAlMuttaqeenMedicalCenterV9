@@ -188,13 +188,18 @@ object BackupArchiveManager {
             val stagedImages = File(stage, "radiology")
             val oldImages = File(context.filesDir, "radiology.before-restore")
             liveDb.parentFile?.mkdirs()
-            newDb.delete(); oldDb.delete(); oldImages.deleteRecursively()
+            require(!oldDb.exists() && !oldImages.exists()) {
+                "توجد ملفات استعادة سابقة محفوظة؛ أوقفنا العملية حتى لا نحذف نسخة استرداد قديمة"
+            }
+            newDb.delete()
             dbStage.copyTo(newDb, overwrite = true)
             val newImages = if (stagedImages.isDirectory) stagedImages else File(stage, "radiology-empty").apply { mkdirs() }
 
             database.close()
-            File(liveDb.absolutePath + "-wal").delete()
-            File(liveDb.absolutePath + "-shm").delete()
+            val walFile = File(liveDb.absolutePath + "-wal")
+            val shmFile = File(liveDb.absolutePath + "-shm")
+            require(!walFile.exists() || walFile.delete()) { "تعذر إغلاق ملف WAL قبل الاستعادة" }
+            require(!shmFile.exists() || shmFile.delete()) { "تعذر إغلاق ملف SHM قبل الاستعادة" }
             var oldDbMoved = false
             var newDbMoved = false
             var oldImagesMoved = false
