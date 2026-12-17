@@ -117,27 +117,33 @@ object BackupArchiveManager {
             val newImages = if (stagedImages.isDirectory) stagedImages else File(stage, "radiology-empty").apply { mkdirs() }
 
             database.close()
-            var dbMoved = false
-            var imagesMoved = false
+            var oldDbMoved = false
+            var newDbMoved = false
+            var oldImagesMoved = false
+            var newImagesMoved = false
             try {
                 if (liveImages.exists()) {
                     require(liveImages.renameTo(oldImages)) { "تعذر حفظ مجلد الصور الحالي قبل الاستعادة" }
-                    imagesMoved = true
+                    oldImagesMoved = true
                 }
                 require(newImages.renameTo(liveImages)) { "تعذر وضع صور النسخة الاحتياطية" }
-                if (liveDb.exists()) require(liveDb.renameTo(oldDb)) { "تعذر حفظ قاعدة البيانات الحالية" }
+                newImagesMoved = true
+                if (liveDb.exists()) {
+                    require(liveDb.renameTo(oldDb)) { "تعذر حفظ قاعدة البيانات الحالية" }
+                    oldDbMoved = true
+                }
                 require(newDb.renameTo(liveDb)) { "تعذر تفعيل قاعدة البيانات المستعادة" }
-                dbMoved = true
+                newDbMoved = true
                 oldDb.delete()
                 oldImages.deleteRecursively()
             } catch (failure: Throwable) {
-                liveDb.delete()
-                if (oldDb.exists()) oldDb.renameTo(liveDb)
-                liveImages.deleteRecursively()
-                if (imagesMoved && oldImages.exists()) oldImages.renameTo(liveImages)
+                if (newDbMoved) liveDb.delete()
+                if (oldDbMoved && oldDb.exists()) oldDb.renameTo(liveDb)
+                if (newImagesMoved) liveImages.deleteRecursively()
+                if (oldImagesMoved && oldImages.exists()) oldImages.renameTo(liveImages)
                 throw failure
             }
-            require(dbMoved) { "لم تكتمل عملية الاستعادة" }
+            require(newDbMoved) { "لم تكتمل عملية الاستعادة" }
             return count
         } finally {
             stage.deleteRecursively()
