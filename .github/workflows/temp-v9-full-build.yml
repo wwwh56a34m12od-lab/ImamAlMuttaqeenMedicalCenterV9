@@ -47,6 +47,52 @@ jobs:
           print(f"V9_ARCHIVE_GIT_BLOB_SHA1={actual}")
           PY
 
+      - name: Export exact archived Gradle and test inputs for audit
+        if: success()
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROJECT="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9"
+          OUT="$GITHUB_WORKSPACE/build-input-audit"
+          mkdir -p "$OUT"
+          for f in app/build.gradle.kts settings.gradle.kts gradle.properties gradle/libs.versions.toml; do
+            if test -f "$PROJECT/$f"; then
+              mkdir -p "$OUT/$(dirname "$f")"
+              cp "$PROJECT/$f" "$OUT/$f"
+              echo "EXPORTED=$f"
+            else
+              echo "ABSENT=$f"
+            fi
+          done
+          for d in app/src/test app/src/androidTest; do
+            if test -d "$PROJECT/$d"; then
+              mkdir -p "$OUT/$(dirname "$d")"
+              cp -a "$PROJECT/$d" "$OUT/$d"
+              echo "EXPORTED_TEST_TREE=$d"
+            else
+              echo "ABSENT_TEST_TREE=$d"
+            fi
+          done
+          {
+            echo "source_archive_blob=7f662923592cf30fffbd3a233cee5d85b426dfe4"
+            echo "source_archive=ImamAlMuttaqeenMedicalCenterV9_FULL.zip.zip"
+            echo "gradle_project=$PROJECT"
+            echo "export_scope=Gradle configuration and original app/src/test plus app/src/androidTest only"
+            find "$OUT" -type f -printf '%P\\n' | sort
+          } > "$OUT/EXPORT_MANIFEST.txt"
+          test -s "$OUT/app/build.gradle.kts"
+          test -s "$OUT/settings.gradle.kts"
+          echo "EXACT_ARCHIVE_BUILD_INPUT_EXPORT=PASS"
+
+      - name: Upload exact archived Gradle and test inputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v9-run-source-build-inputs
+          path: build-input-audit/
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Inspect and repair extracted English resource Unicode
         shell: bash
         run: |
