@@ -19,7 +19,7 @@ for f in \
   PharmacyScreen.kt PrescriptionScreen.kt InventoryScreen.kt \
   MaternityScreen.kt VaccinesScreen.kt NutritionScreen.kt \
   EmployeeScreen.kt AccountingScreen.kt SettingsScreen.kt \
-  UserManagementScreen.kt ReportsScreen.kt; do
+  UserManagementScreen.kt ReportsScreen.kt PatientDetailScreen.kt; do
   copy_patch "$f"
 done
 # Overlay the matching data/view-model implementations required by the integrated screens.
@@ -111,6 +111,12 @@ grep -q 'import com.imam.muttaqeen.v9.feature.laboratory.LabManagementScreen' "$
 grep -q 'route = "laboratory?patientId={patientId}"' "$NAV"
 grep -q 'LabManagementScreen(patientId = patientId' "$NAV"
 grep -q 'MenuItem("المختبر"' "$DASH"
+# The patient detail entry point must be overlaid into the exact source tree compiled by Gradle.
+PATIENT_DETAIL="$BASE/com/imam/muttaqeen/v9/feature/patients/PatientDetailScreen.kt"
+test -s "$PATIENT_DETAIL" || { echo "PATIENT_DETAIL_SCREEN_MISSING=$PATIENT_DETAIL"; exit 1; }
+grep -q 'onNavigate("laboratory?patientId=\$patientId")' "$PATIENT_DETAIL" || { echo "PATIENT_LAB_ROUTE_MISMATCH"; exit 1; }
+echo "PATIENT_DETAIL_LAB_ROUTE_SOURCE_ASSERTION=PASS"
+
 echo "REAL_LAB_SCREEN_NAVIGATION_AND_DASHBOARD=PASS"
 
 APP_GRADLE="$PROJECT/app/build.gradle.kts"
