@@ -286,6 +286,36 @@ jobs:
           grep -q 'version = 1' "$PROJECT/app/src/main/java/com/imam/muttaqeen/v9/data/local/AppDatabase.kt"
           echo "PHASE_B_NO_SCHEMA_OR_DESTRUCTIVE_DELETE_ASSERTIONS=PASS"
 
+      - name: Export post-Phase-B JVM and instrumentation test sources
+        if: success()
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROJECT="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9"
+          OUT="$GITHUB_WORKSPACE/post-phase-b-test-audit"
+          mkdir -p "$OUT"
+          cp "$PROJECT/app/build.gradle.kts" "$OUT/app-build.gradle.kts"
+          cp "$PROJECT/settings.gradle.kts" "$OUT/settings.gradle.kts"
+          cp "$PROJECT/gradle/libs.versions.toml" "$OUT/libs.versions.toml"
+          cp "$PROJECT/gradle.properties" "$OUT/gradle.properties"
+          for d in "$PROJECT"/app/src/test "$PROJECT"/app/src/androidTest; do
+            if test -d "$d"; then
+              rel="${d#"$PROJECT/"}"
+              mkdir -p "$OUT/$(dirname "$rel")"
+              cp -a "$d" "$OUT/$rel"
+              echo "EXPORTED_TEST_TREE=$rel"
+            else
+              echo "ABSENT_TEST_TREE=${d#"$PROJECT/"}"
+            fi
+          done
+          {
+            echo "source_archive_blob=7f662923592cf30fffbd3a233cee5d85b426dfe4"
+            echo "capture_point=after Phase B and before screen integration"
+            echo "gradle_project=$PROJECT"
+            find "$OUT" -type f -printf '%P\\n' | sort
+          } > "$OUT/POST_PHASE_B_TEST_MANIFEST.txt"
+          echo "POST_PHASE_B_TEST_SOURCE_EXPORT=PASS"
+
       - name: Integrate reviewed functional feature screens and navigation
         if: github.ref_name == 'temp/v9-feature-integration-2026-12-16'
         shell: bash
