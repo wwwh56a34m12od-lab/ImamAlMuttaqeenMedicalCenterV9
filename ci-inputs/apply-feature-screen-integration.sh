@@ -67,7 +67,7 @@ def block_end(source: str, marker: str) -> int:
         if quoted:
             if escaped:
                 escaped = False
-            elif ch == "\\\\":
+            elif ch == "\\":
                 escaped = True
             elif ch == '"':
                 quoted = False
@@ -84,7 +84,8 @@ def block_end(source: str, marker: str) -> int:
 
 if "org.robolectric:robolectric" not in s:
     end = block_end(s, "dependencies {")
-    s = s[:end] + '    testImplementation("org.robolectric:robolectric:4.14.1")\\n' + s[end:]
+    s = s[:end] + """    testImplementation("org.robolectric:robolectric:4.14.1")
+""" + s[end:]
 
 if "unitTests.isIncludeAndroidResources" not in s:
     end = block_end(s, "android {")
