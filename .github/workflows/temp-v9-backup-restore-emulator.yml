@@ -166,7 +166,7 @@ jobs:
               "core/navigation/NavHost.kt": ["NavHost(navController = navController", "LoginViewModel(sessionManager)", "PatientListScreen(", "DiagnosisScreen("],
               "feature/dashboard/DashboardViewModel.kt": ["countVisitsBetween(startToday, endToday)"],
               "feature/diagnosis/DiagnosisScreen.kt": ["import androidx.compose.foundation.layout.Row"],
-              "data/repository/VisitRepository.kt": ["countVisitsBetween(from: Long, to: Long) = dao.countVisitsBetween(from, to)"],
+              "data/repository/VisitRepository.kt": ["countVisitsBetween(from: Long, to: Long)", "dao.countVisitsBetween(from, to)"],
           }
           for rel, needles in checks.items():
               p = root / rel
