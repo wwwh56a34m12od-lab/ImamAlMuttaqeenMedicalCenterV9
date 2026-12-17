@@ -121,7 +121,8 @@ fun RadiologyScreen(onBack: () -> Unit, initialPatientId: Long? = null) {
                     val directory = File(context.filesDir, "radiology").apply { mkdirs() }
                     check(directory.isDirectory) { "تعذر إنشاء مجلد صور الأشعة" }
                     val mime = context.contentResolver.getType(selectedUri)
-                    require(mime?.startsWith("image/") == true) { "الملف المحدد ليس صورة مدعومة" }
+                        ?: error("تعذر تحديد نوع الصورة")
+                    require(mime.startsWith("image/")) { "الملف المحدد ليس صورة مدعومة" }
                     val extension = mime.substringAfter('/').takeIf {
                         it.matches(Regex("[A-Za-z0-9]+"))
                     } ?: "img"
