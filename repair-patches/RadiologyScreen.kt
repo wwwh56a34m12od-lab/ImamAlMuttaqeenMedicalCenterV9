@@ -20,6 +20,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.FileProvider
+import android.graphics.BitmapFactory
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -106,6 +108,48 @@ fun RadiologyScreen(onBack: () -> Unit, initialPatientId: Long? = null) {
         }.getOrElse {
             message = "تعذر تحميل صور التقرير: " + (it.message ?: "خطأ غير معروف")
             emptyList()
+        }
+    }
+
+
+    var pendingCameraFile by remember { mutableStateOf<File?>(null) }
+    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { captured ->
+        val tempFile = pendingCameraFile
+        pendingCameraFile = null
+        val reportId = report?.id
+        if (captured && tempFile != null && reportId != null) {
+            scope.launch {
+                busy = true
+                runCatching {
+                    withContext(Dispatchers.IO) {
+                        require(tempFile.isFile && tempFile.length() > 0L) { "ملف الكاميرا فارغ" }
+                        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        BitmapFactory.decodeFile(tempFile.absolutePath, bounds)
+                        require(bounds.outWidth > 0 && bounds.outHeight > 0) { "الصورة الملتقطة تالفة" }
+                        val directory = File(context.filesDir, "radiology").apply { mkdirs() }
+                        check(directory.isDirectory) { "تعذر إنشاء مجلد صور الأشعة" }
+                        val destination = File(directory, "report_" + reportId + "_" + UUID.randomUUID() + ".jpg")
+                        try {
+                            tempFile.inputStream().use { input -> destination.outputStream().use { output -> input.copyTo(output) } }
+                            val verify = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                            BitmapFactory.decodeFile(destination.absolutePath, verify)
+                            require(destination.length() > 0L && verify.outWidth > 0 && verify.outHeight > 0) { "فشل التحقق من الصورة المحفوظة" }
+                            repository.addImage(RadiologyImageEntity(reportId = reportId, uri = android.net.Uri.fromFile(destination).toString(), filePath = destination.absolutePath, mimeType = "image/jpeg"))
+                            repository.getImages(reportId)
+                        } catch (failure: Throwable) {
+                            destination.delete()
+                            throw failure
+                        } finally {
+                            tempFile.delete()
+                        }
+                    }
+                }.onSuccess { images = it; message = "تم التقاط الصورة وحفظها داخل التطبيق" }
+                    .onFailure { message = "تعذر حفظ صورة الكاميرا: " + (it.message ?: "خطأ غير معروف") }
+                busy = false
+            }
+        } else {
+            tempFile?.delete()
+            if (!captured) message = "تم إلغاء التصوير"
         }
     }
 
@@ -279,6 +323,24 @@ fun RadiologyScreen(onBack: () -> Unit, initialPatientId: Long? = null) {
                                 modifier = Modifier.fillMaxWidth(),
                                 onClick = { imagePicker.launch("image/*") },
                             ) { Text("إرفاق صورة من الهاتف") }
+                            Button(
+                                enabled = !busy,
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = {
+                                    runCatching {
+                                        val tempDir = File(context.cacheDir, "radiology-camera").apply { mkdirs() }
+                                        check(tempDir.isDirectory) { "تعذر إنشاء ملف التصوير المؤقت" }
+                                        val temp = File.createTempFile("radiology_", ".jpg", tempDir)
+                                        val contentUri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", temp)
+                                        pendingCameraFile = temp
+                                        cameraLauncher.launch(contentUri)
+                                    }.onFailure {
+                                        pendingCameraFile?.delete()
+                                        pendingCameraFile = null
+                                        message = "تعذر بدء الكاميرا: " + (it.message ?: "خطأ غير معروف")
+                                    }
+                                },
+                            ) { Text("التقاط صورة بالكاميرا") }
                             Button(
                                 enabled = !busy,
                                 modifier = Modifier.fillMaxWidth(),
