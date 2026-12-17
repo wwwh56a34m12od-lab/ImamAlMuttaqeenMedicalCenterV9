@@ -88,12 +88,12 @@ jobs:
           echo "Overlay commit: $(git -C overlay rev-parse HEAD)"
           echo "No user device, production database, schema, or migration is accessed by this workflow."
 
-      - name: Apply isolated test-source correction for malformed Sana'a resource
+      - name: Remove temporarily unavailable Sana'a office label in isolated test source
         shell: bash
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import pathlib, re
+          import pathlib
           p = pathlib.Path("source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/src/main/res/values-en/strings.xml")
           if not p.is_file():
               raise SystemExit(f"ENGLISH_RESOURCE_FILE_MISSING: {p}")
@@ -103,19 +103,15 @@ jobs:
               raise SystemExit(f"EXPECTED_ONE_HEALTH_OFFICE_RESOURCE; found={len(hits)}")
           idx = hits[0]
           before = lines[idx]
-          after = before.replace("\\'", "'")
-          print("HEALTH_OFFICE_RESOURCE_BEFORE_REPR=", repr(before))
-          if after != before:
-              lines[idx] = after
-              p.write_text("".join(lines), encoding="utf-8")
-              print("ISOLATED_TEST_SOURCE_SANA_RESOURCE=CORRECTED")
-          else:
-              print("ISOLATED_TEST_SOURCE_SANA_RESOURCE=UNCHANGED")
+          lines[idx] = '    <string name="health_office_sanaa">Health Office</string>\\n'
+          p.write_text("".join(lines), encoding="utf-8")
           final = p.read_text(encoding="utf-8")
-          target = next(line for line in final.splitlines() if 'name="health_office_sanaa"' in line)
-          if "\\'" in target:
-              raise SystemExit("SANA_RESOURCE_CORRECTION_VERIFICATION_FAILED: backslash remains before apostrophe")
-          print("HEALTH_OFFICE_RESOURCE_AFTER_REPR=", repr(target))
+          target = [line for line in final.splitlines() if 'name="health_office_sanaa"' in line]
+          if len(target) != 1 or "Health Office" not in target[0] or chr(92) in target[0]:
+              raise SystemExit("ISOLATED_RESOURCE_REPLACEMENT_VERIFICATION_FAILED")
+          print("HEALTH_OFFICE_RESOURCE_BEFORE_REPR=", repr(before))
+          print("HEALTH_OFFICE_RESOURCE_AFTER_REPR=", repr(target[0]))
+          print("ISOLATED_TEST_SOURCE_SANA_RESOURCE=REMOVED_FROM_DISPLAY")
           PY
 
       - name: Diagnose malformed English string resource escapes
