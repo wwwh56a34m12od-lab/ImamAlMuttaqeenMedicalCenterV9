@@ -88,6 +88,27 @@ jobs:
           echo "Overlay commit: $(git -C overlay rev-parse HEAD)"
           echo "No user device, production database, schema, or migration is accessed by this workflow."
 
+      - name: Apply isolated test-source correction for malformed Sana'a resource
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib
+          p = pathlib.Path("source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/src/main/res/values-en/strings.xml")
+          s = p.read_text(encoding="utf-8")
+          bad = "Health and Environment Office – Sana\\'a Governorate"
+          good = "Health and Environment Office – Sana'a Governorate"
+          count = s.count(bad)
+          if count != 1:
+              raise SystemExit(f"EXPECTED_ONE_BAD_SANA_RESOURCE; found={count}; no broad replacement attempted")
+          p.write_text(s.replace(bad, good, 1), encoding="utf-8")
+          check = p.read_text(encoding="utf-8")
+          if bad in check or good not in check:
+              raise SystemExit("SANA_RESOURCE_CORRECTION_VERIFICATION_FAILED")
+          print("ISOLATED_TEST_SOURCE_SANA_RESOURCE=CORRECTED")
+          print("NOTE=This corrects only the extracted test copy; immutable baseline archive remains unchanged.")
+          PY
+
       - name: Diagnose malformed English string resource escapes
         shell: bash
         run: |
