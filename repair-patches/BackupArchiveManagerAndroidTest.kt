@@ -42,6 +42,7 @@ class BackupArchiveManagerAndroidTest {
         clearTestFiles()
     }
 
+    // Runs only against the emulator's disposable app-private database and synthetic records.
     @Test
     fun emulatorRoundTripRestoresDatabaseAndImageAndProtectsPreviousRecoveryPoint() = runBlocking {
         val expectedImage = byteArrayOf(10, 20, 30, 40, 50)
