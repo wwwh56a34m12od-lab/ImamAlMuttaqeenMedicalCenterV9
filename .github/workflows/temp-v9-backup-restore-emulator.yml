@@ -103,20 +103,18 @@ jobs:
               raise SystemExit(f"EXPECTED_ONE_HEALTH_OFFICE_RESOURCE; found={len(hits)}")
           idx = hits[0]
           before = lines[idx]
-          after, count = re.subn(r"\\+('a Governorate</string>)", r"\1", before)
+          after = before.replace("\\'", "'")
           print("HEALTH_OFFICE_RESOURCE_BEFORE_REPR=", repr(before))
-          if count:
+          if after != before:
               lines[idx] = after
               p.write_text("".join(lines), encoding="utf-8")
               print("ISOLATED_TEST_SOURCE_SANA_RESOURCE=CORRECTED")
           else:
-              if "\\'a Governorate" in before:
-                  raise SystemExit("SANA_RESOURCE_BACKSLASH_PATTERN_UNEXPECTED")
-              print("ISOLATED_TEST_SOURCE_SANA_RESOURCE=ALREADY_CLEAN")
+              print("ISOLATED_TEST_SOURCE_SANA_RESOURCE=UNCHANGED")
           final = p.read_text(encoding="utf-8")
           target = next(line for line in final.splitlines() if 'name="health_office_sanaa"' in line)
-          if re.search(r"\\+('a Governorate</string>)", target):
-              raise SystemExit("SANA_RESOURCE_CORRECTION_VERIFICATION_FAILED")
+          if "\\'" in target:
+              raise SystemExit("SANA_RESOURCE_CORRECTION_VERIFICATION_FAILED: backslash remains before apostrophe")
           print("HEALTH_OFFICE_RESOURCE_AFTER_REPR=", repr(target))
           PY
 
