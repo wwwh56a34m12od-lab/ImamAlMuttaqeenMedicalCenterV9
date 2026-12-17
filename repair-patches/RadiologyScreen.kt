@@ -39,7 +39,9 @@ import com.imam.muttaqeen.v9.data.local.entity.RadiologyImageEntity
 import com.imam.muttaqeen.v9.core.printing.PrintHelper
 import java.io.File
 import java.util.UUID
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Offline radiology workflow with private image attachments and A4 report printing. */
 @Composable
@@ -115,10 +117,12 @@ fun RadiologyScreen(onBack: () -> Unit, initialPatientId: Long? = null) {
             scope.launch {
                 busy = true
                 runCatching {
+                    withContext(Dispatchers.IO) {
                     val directory = File(context.filesDir, "radiology").apply { mkdirs() }
                     check(directory.isDirectory) { "تعذر إنشاء مجلد صور الأشعة" }
                     val mime = context.contentResolver.getType(selectedUri)
-                    val extension = mime?.substringAfter('/')?.takeIf {
+                    require(mime?.startsWith("image/") == true) { "الملف المحدد ليس صورة مدعومة" }
+                    val extension = mime.substringAfter('/').takeIf {
                         it.matches(Regex("[A-Za-z0-9]+"))
                     } ?: "img"
                     val destination = File(directory, "report_" + reportId + "_" + UUID.randomUUID() + "." + extension)
@@ -136,6 +140,7 @@ fun RadiologyScreen(onBack: () -> Unit, initialPatientId: Long? = null) {
                         ),
                     )
                     repository.getImages(reportId)
+                    }
                 }.onSuccess {
                     images = it
                     message = "تم إرفاق الصورة وحفظ نسخة داخل بيانات التطبيق"
