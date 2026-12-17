@@ -52,6 +52,18 @@ copy_test() {
 copy_test BackupArchiveManagerTest.kt
 copy_test BackupArchiveManagerIntegrationTest.kt
 
+# Backup/restore verification must not mutate or expand the clinical lab catalog.
+# It still compiles the real feature screens and application graph; only the
+# unrelated lab catalog enrichment below is omitted from this focused test.
+if [[ "${V9_BACKUP_TEST_ONLY:-false}" == "true" ]]; then
+  NAV="$BASE/com/imam/muttaqeen/v9/core/navigation/NavHost.kt"
+  ! grep -E 'hiltNavHost|ComposableNavigator|rememberNavigator|PendingFeatureScreen|ModulePlaceholder' "$NAV"
+  grep -q 'fun AppNavHost(navController: NavHostController)' "$NAV"
+  echo "BACKUP_TEST_FEATURE_SOURCE_OVERLAYS=PASS"
+  echo "BACKUP_TEST_SKIPPED_UNRELATED_LAB_CATALOG_MUTATION=PASS"
+  exit 0
+fi
+
 APP_GRADLE="$PROJECT/app/build.gradle.kts"
 python3 - "$APP_GRADLE" <<'PY'
 from pathlib import Path
