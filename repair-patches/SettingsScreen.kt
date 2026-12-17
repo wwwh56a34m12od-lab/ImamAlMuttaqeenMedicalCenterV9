@@ -71,7 +71,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                 }
             }
             message = result.fold(
-                { "تم إنشاء نسخة احتياطية تشمل قاعدة البيانات وصور الأشعة." },
+                { "تم إنشاء نسخة قاعدة البيانات وصور الأشعة." },
                 { "فشل النسخ الاحتياطي: " + (it.message ?: "خطأ غير معروف") },
             )
             busy = false
@@ -137,12 +137,12 @@ fun SettingsScreen(onBack: () -> Unit) {
             }, modifier = Modifier.fillMaxWidth()) { Text("حفظ البيانات") }
 
             Text("النسخ الاحتياطي والاستعادة", style = MaterialTheme.typography.titleMedium)
-            Text("تتضمن النسخة قاعدة imam_v9.db وجميع صور الأشعة المحفوظة داخل التطبيق، مع بيان المسارات النسبية وبصمات SHA-256 للتحقق من سلامة الملفات.", style = MaterialTheme.typography.bodySmall)
+            Text("تتضمن هذه النسخة قاعدة imam_v9.db وسجلات صور الأشعة وملفاتها، مع إعادة ربط المسارات عند الاستعادة والتحقق من بصمات SHA-256. لا تشمل إعدادات DataStore أو بقية ملفات التطبيق.", style = MaterialTheme.typography.bodySmall)
             Button(enabled = !busy, onClick = { backupLauncher.launch("ImamAlMuttaqeen_V9_Backup.zip") }, modifier = Modifier.fillMaxWidth()) {
-                Text("إنشاء نسخة احتياطية كاملة")
+                Text("إنشاء نسخة قاعدة البيانات وصور الأشعة")
             }
             Button(enabled = !busy, onClick = { restoreLauncher.launch(arrayOf("application/zip", "application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) {
-                Text("استعادة نسخة احتياطية كاملة")
+                Text("استعادة قاعدة البيانات وصور الأشعة")
             }
             if (restoreReady) {
                 Button(onClick = { Process.killProcess(Process.myPid()) }, modifier = Modifier.fillMaxWidth()) {
