@@ -31,6 +31,19 @@ for f in \
 done
 copy_patch NavHost.kt
 copy_patch BackupArchiveManager.kt
+
+copy_test() {
+  local name="$1"
+  local file="$ROOT/repair-patches/$name"
+  test -s "$file" || { echo "MISSING_REVIEWED_TEST=$file"; exit 1; }
+  local pkg
+  pkg="$(sed -n 's/^package[[:space:]]\+//p' "$file" | head -n1)"
+  test -n "$pkg" || { echo "MISSING_TEST_PACKAGE=$name"; exit 1; }
+  local dest="$PROJECT/app/src/test/java/${pkg//.//}/$name"
+  install -D "$file" "$dest"
+  echo "BACKUP_TEST_OVERLAY=$dest"
+}
+copy_test BackupArchiveManagerTest.kt
 LAB_REPO="$BASE/com/imam/muttaqeen/v9/data/repository/LabRepository.kt"
 python3 - "$LAB_REPO" <<'PY'
 from pathlib import Path
