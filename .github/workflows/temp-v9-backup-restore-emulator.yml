@@ -21,14 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 65
     steps:
-      - name: Checkout immutable V9 source baseline
-        uses: actions/checkout@v4
-        with:
-          ref: 25967ca824acc662182e43fb9547c5fb67350615
-          path: baseline
-          persist-credentials: false
-
-      - name: Checkout feature-branch test overlays only
+      - name: Checkout one unified temporary-branch source
         uses: actions/checkout@v4
         with:
           ref: temp/v9-feature-integration-2026-12-16
@@ -39,12 +32,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C baseline rev-parse HEAD)" = "25967ca824acc662182e43fb9547c5fb67350615"
           test -f overlay/repair-patches/BackupArchiveManager.kt
           test -f overlay/repair-patches/BackupArchiveManagerAndroidTest.kt
           python3 - <<'PY'
           import hashlib, pathlib, zipfile
-          archive = pathlib.Path("baseline/ImamAlMuttaqeenMedicalCenterV9_FULL.zip.zip")
+          archive = pathlib.Path("overlay/ImamAlMuttaqeenMedicalCenterV9_FULL.zip.zip")
           if not archive.is_file():
               raise SystemExit(f"Immutable source archive missing: {archive}")
           raw = archive.read_bytes()
@@ -85,7 +77,7 @@ jobs:
           print("TEST_ONLY_PACKAGE=com.imam.muttaqeen.v9")
           print("TEST_ONLY_VERSION=9.0.1 (10)")
           PY
-          echo "Overlay commit: $(git -C overlay rev-parse HEAD)"
+          echo "Unified temporary-branch commit: $(git -C overlay rev-parse HEAD)"
           echo "No user device, production database, schema, or migration is accessed by this workflow."
 
       - name: Remove temporarily unavailable Sana'a office label in isolated test source
@@ -157,6 +149,40 @@ jobs:
               q = app / rel
               print(f"PATCHED_FILE={rel}; bytes={q.stat().st_size}")
           PY
+
+      - name: Apply repository-reviewed Kotlin, manual DI, and real feature-screen integrations
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9"
+          bash overlay/ci-inputs/apply-v9-kotlin-repairs.sh "$APP"
+          bash overlay/ci-inputs/apply-feature-screen-integration.sh "$APP"
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/src/main/java/com/imam/muttaqeen/v9")
+          checks = {
+              "ImamMedicalApp.kt": ["ServiceLocator.init(this)", "AppContainer(this)", "get() = PasswordHasher"],
+              "MainActivity.kt": ["rememberNavController()", "AppNavHost(navController = navController)"],
+              "core/navigation/NavHost.kt": ["NavHost(navController = navController", "LoginViewModel(sessionManager)", "PatientListScreen(", "DiagnosisScreen("],
+              "feature/dashboard/DashboardViewModel.kt": ["countVisitsBetween(startToday, endToday)"],
+              "feature/diagnosis/DiagnosisScreen.kt": ["import androidx.compose.foundation.layout.Row"],
+              "data/repository/VisitRepository.kt": ["countVisitsBetween(from: Long, to: Long) = dao.countVisitsBetween(from, to)"],
+          }
+          for rel, needles in checks.items():
+              p = root / rel
+              if not p.is_file():
+                  raise SystemExit("REQUIRED_SOURCE_FILE_MISSING=" + rel)
+              content = p.read_text(encoding="utf-8")
+              for needle in needles:
+                  if needle not in content:
+                      raise SystemExit(f"SOURCE_ASSERTION_FAILED={rel}:{needle}")
+              print("SOURCE_ASSERTIONS_PASS=" + rel)
+          nav = (root / "core/navigation/NavHost.kt").read_text(encoding="utf-8")
+          if any(token in nav for token in ["hiltNavHost", "ComposableNavigator", "rememberNavigator", "PendingFeatureScreen", "ModulePlaceholder"]):
+              raise SystemExit("FORBIDDEN_NAVIGATION_API_OR_PLACEHOLDER_REMAINS")
+          print("NO_HILT_OR_NAVIGATION_PLACEHOLDERS=PASS")
+          PY
+          echo "UNIFIED_SOURCE_AND_KOTLIN_OVERLAYS=PASS"
 
       - name: Diagnose malformed English string resource escapes
         shell: bash
