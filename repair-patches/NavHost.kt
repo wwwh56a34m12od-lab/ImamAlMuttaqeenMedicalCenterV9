@@ -27,7 +27,6 @@ import com.imam.muttaqeen.v9.feature.visits.VisitViewModel
 import com.imam.muttaqeen.v9.feature.diagnosis.DiagnosisScreen
 import com.imam.muttaqeen.v9.feature.reports.ReportsScreen
 import com.imam.muttaqeen.v9.feature.dictionary.DictionaryScreen
-import com.imam.muttaqeen.v9.feature.laboratory.LabScreen
 import com.imam.muttaqeen.v9.feature.radiology.RadiologyScreen
 import com.imam.muttaqeen.v9.feature.pharmacy.PharmacyScreen
 import com.imam.muttaqeen.v9.feature.pharmacy.PrescriptionScreen
@@ -152,13 +151,6 @@ fun AppNavHost(navController: NavHostController) {
         }
 
         composable(
-            route = "lab_order?patientId={patientId}",
-            arguments = listOf(navArgument("patientId") { type = NavType.LongType; defaultValue = -1L }),
-        ) { entry ->
-            val id = entry.arguments?.getLong("patientId")?.takeIf { it > 0L }
-            LabScreen(onBack = { navController.popBackStack() }, initialPatientId = id)
-        }
-        composable(
             route = "radiology_order?patientId={patientId}",
             arguments = listOf(navArgument("patientId") { type = NavType.LongType; defaultValue = -1L }),
         ) { entry ->
@@ -207,9 +199,6 @@ fun AppNavHost(navController: NavHostController) {
         composable("reports") { ReportsScreen(onBack = { navController.popBackStack() }) }
         composable("dictionary") { DictionaryScreen(onBack = { navController.popBackStack() }) }
 
-        composable("laboratory") {
-            LabScreen(onBack = { navController.popBackStack() })
-        }
 
         composable("radiology") {
             RadiologyScreen(onBack = { navController.popBackStack() })
