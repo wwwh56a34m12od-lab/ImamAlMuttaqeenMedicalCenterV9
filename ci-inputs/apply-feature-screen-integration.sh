@@ -19,7 +19,7 @@ for f in \
   PharmacyScreen.kt PrescriptionScreen.kt InventoryScreen.kt \
   MaternityScreen.kt VaccinesScreen.kt NutritionScreen.kt \
   EmployeeScreen.kt AccountingScreen.kt SettingsScreen.kt \
-  UserManagementScreen.kt ReportsScreen.kt LabScreen.kt; do
+  UserManagementScreen.kt ReportsScreen.kt; do
   copy_patch "$f"
 done
 # Overlay the matching data/view-model implementations required by the integrated screens.
@@ -31,6 +31,39 @@ for f in \
 done
 copy_patch NavHost.kt
 copy_patch BackupArchiveManager.kt
+
+if [[ "${V9_BACKUP_TEST_ONLY:-false}" == "true" ]]; then
+  # The backup/restore test uses the archive's existing laboratory screen.
+  # The separately patched LabScreen.kt targets a newer LabRepository API
+  # not present in the selected archive and is intentionally not overlaid here.
+  NAV="$BASE/com/imam/muttaqeen/v9/core/navigation/NavHost.kt"
+  python3 - "$NAV" <<'PY'
+from pathlib import Path
+import sys
+p = Path(sys.argv[1])
+s = p.read_text(encoding="utf-8")
+s = s.replace(
+    "import com.imam.muttaqeen.v9.feature.laboratory.LabScreen",
+    "import com.imam.muttaqeen.v9.feature.laboratory.LabManagementScreen",
+)
+s = s.replace(
+    'LabScreen(onBack = { navController.popBackStack() }, initialPatientId = id)',
+    'LabManagementScreen(patientId = id, onBack = { navController.popBackStack() })',
+)
+s = s.replace(
+    'LabScreen(onBack = { navController.popBackStack() })',
+    'LabManagementScreen(onBack = { navController.popBackStack() })',
+)
+if "LabScreen" in s:
+    raise SystemExit("BACKUP_TEST_LAB_SCREEN_OVERLAY_REMAINS")
+if "LabManagementScreen" not in s:
+    raise SystemExit("ARCHIVE_LAB_MANAGEMENT_SCREEN_REFERENCE_MISSING")
+p.write_text(s, encoding="utf-8")
+print("BACKUP_TEST_ARCHIVE_LAB_SCREEN_API=PASS")
+PY
+else
+  copy_patch LabScreen.kt
+fi
 
 # Align the application entry point and manual dependency graph with the
 # exact repository implementations used by the integrated screens.
