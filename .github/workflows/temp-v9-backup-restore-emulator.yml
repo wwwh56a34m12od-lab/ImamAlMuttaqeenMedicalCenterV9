@@ -93,20 +93,31 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import pathlib
+          import pathlib, re
           p = pathlib.Path("source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/src/main/res/values-en/strings.xml")
-          s = p.read_text(encoding="utf-8")
-          bad = "Health and Environment Office – Sana\\'a Governorate"
-          good = "Health and Environment Office – Sana'a Governorate"
-          count = s.count(bad)
-          if count != 1:
-              raise SystemExit(f"EXPECTED_ONE_BAD_SANA_RESOURCE; found={count}; no broad replacement attempted")
-          p.write_text(s.replace(bad, good, 1), encoding="utf-8")
-          check = p.read_text(encoding="utf-8")
-          if bad in check or good not in check:
+          if not p.is_file():
+              raise SystemExit(f"ENGLISH_RESOURCE_FILE_MISSING: {p}")
+          lines = p.read_text(encoding="utf-8").splitlines(keepends=True)
+          hits = [i for i, line in enumerate(lines) if 'name="health_office_sanaa"' in line]
+          if len(hits) != 1:
+              raise SystemExit(f"EXPECTED_ONE_HEALTH_OFFICE_RESOURCE; found={len(hits)}")
+          idx = hits[0]
+          before = lines[idx]
+          after, count = re.subn(r"\\+('a Governorate</string>)", r"\1", before)
+          print("HEALTH_OFFICE_RESOURCE_BEFORE_REPR=", repr(before))
+          if count:
+              lines[idx] = after
+              p.write_text("".join(lines), encoding="utf-8")
+              print("ISOLATED_TEST_SOURCE_SANA_RESOURCE=CORRECTED")
+          else:
+              if "\\'a Governorate" in before:
+                  raise SystemExit("SANA_RESOURCE_BACKSLASH_PATTERN_UNEXPECTED")
+              print("ISOLATED_TEST_SOURCE_SANA_RESOURCE=ALREADY_CLEAN")
+          final = p.read_text(encoding="utf-8")
+          target = next(line for line in final.splitlines() if 'name="health_office_sanaa"' in line)
+          if re.search(r"\\+('a Governorate</string>)", target):
               raise SystemExit("SANA_RESOURCE_CORRECTION_VERIFICATION_FAILED")
-          print("ISOLATED_TEST_SOURCE_SANA_RESOURCE=CORRECTED")
-          print("NOTE=This corrects only the extracted test copy; immutable baseline archive remains unchanged.")
+          print("HEALTH_OFFICE_RESOURCE_AFTER_REPR=", repr(target))
           PY
 
       - name: Diagnose malformed English string resource escapes
