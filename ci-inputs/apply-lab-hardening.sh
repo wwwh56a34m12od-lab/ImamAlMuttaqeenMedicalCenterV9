@@ -159,7 +159,7 @@ class LabResultRulesTest {
             { LabResultRules.requireValidValue("unknown", null, null, "x") },
         )
         invalid.forEach { check ->
-            assertThrows(IllegalArgumentException::class.java, check)
+            assertThrows(IllegalArgumentException::class.java) { check() }
         }
     }
 }
