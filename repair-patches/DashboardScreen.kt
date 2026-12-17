@@ -56,7 +56,7 @@ fun DashboardScreen(
         MenuItem("المرضى", "إدارة الملفات الطبية", Icons.Default.Group, "patients"),
         MenuItem("الزيارات", "اختر المريض ثم افتح سجل زياراته", Icons.Default.Assignment, "patients"),
         MenuItem("القاموس الطبي", "بحث وترجمة المصطلحات", Icons.Default.Description, "dictionary"),
-        // Laboratory UI is not yet compatible with the current repository contract; do not expose a dead route.
+        MenuItem("المختبر", "كتالوج الفحوصات وطلبات ونتائج المختبر", Icons.Default.Science, "laboratory"),
         MenuItem("الأشعة والسونار", "الفحوص الإشعاعية", Icons.Default.LocalHospital, "radiology"),
         MenuItem("الصيدلية", "الأدوية والوصفات", Icons.Default.LocalPharmacy, "pharmacy"),
         MenuItem("المخزون", "المشتريات والجرد", Icons.Default.Warehouse, "inventory"),
