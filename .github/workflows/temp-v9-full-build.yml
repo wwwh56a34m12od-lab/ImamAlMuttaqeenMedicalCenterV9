@@ -259,6 +259,17 @@ jobs:
           ! grep -q 'ModulePlaceholder("وحدة المختبر")' "$PROJECT/app/src/main/java/com/imam/muttaqeen/v9/core/navigation/NavHost.kt"
           echo "FEATURE_SCREEN_INTEGRATION_ASSERTIONS=PASS"
 
+      - name: Configure secure radiology camera FileProvider
+        if: github.ref_name == 'temp/v9-feature-integration-2026-12-16'
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROJECT="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9"
+          bash ci-inputs/apply-radiology-camera-provider.sh "$PROJECT"
+          grep -q 'androidx.core.content.FileProvider' "$PROJECT/app/src/main/AndroidManifest.xml"
+          test -s "$PROJECT/app/src/main/res/xml/radiology_file_paths.xml"
+          echo "RADIOLOGY_CAMERA_FILE_PROVIDER=PASS"
+
       - name: Repair duplicate Phase B pharmacy repository overload
         shell: bash
         run: |
