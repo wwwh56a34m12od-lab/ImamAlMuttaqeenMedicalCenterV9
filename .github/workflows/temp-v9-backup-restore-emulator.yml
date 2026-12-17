@@ -28,7 +28,7 @@ jobs:
           path: overlay
           persist-credentials: false
 
-      - name: Verify immutable source archive and prepare isolated test source
+      - name: Verify temporary-branch source archive and prepare isolated test source
         shell: bash
         run: |
           set -euo pipefail
@@ -46,7 +46,7 @@ jobs:
               raise SystemExit(f"Immutable archive mismatch: expected {expected}; got {actual}")
           with zipfile.ZipFile(archive) as zf:
               zf.extractall("source")
-          print("IMMUTABLE_BASELINE_ARCHIVE=PASS", actual)
+          print("TEMPORARY_BRANCH_SOURCE_ARCHIVE=PASS", actual)
           PY
           APP="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app"
           test -f "$APP/build.gradle.kts"
@@ -156,7 +156,7 @@ jobs:
           set -euo pipefail
           APP="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9"
           bash overlay/ci-inputs/apply-v9-kotlin-repairs.sh "$APP"
-          bash overlay/ci-inputs/apply-feature-screen-integration.sh "$APP"
+          V9_BACKUP_TEST_ONLY=true bash overlay/ci-inputs/apply-feature-screen-integration.sh "$APP"
           python3 - <<'PY'
           from pathlib import Path
           root = Path("source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/src/main/java/com/imam/muttaqeen/v9")
