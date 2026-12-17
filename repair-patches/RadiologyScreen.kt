@@ -171,20 +171,30 @@ fun RadiologyScreen(onBack: () -> Unit, initialPatientId: Long? = null) {
                         it.matches(Regex("[A-Za-z0-9]+"))
                     } ?: "img"
                     val destination = File(directory, "report_" + reportId + "_" + UUID.randomUUID() + "." + extension)
-                    val input = context.contentResolver.openInputStream(selectedUri)
-                        ?: error("تعذر قراءة الصورة المحددة")
-                    input.use { source ->
-                        destination.outputStream().use { sink -> source.copyTo(sink) }
+                    try {
+                        val input = context.contentResolver.openInputStream(selectedUri)
+                            ?: error("تعذر قراءة الصورة المحددة")
+                        input.use { source ->
+                            destination.outputStream().use { sink -> source.copyTo(sink) }
+                        }
+                        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        BitmapFactory.decodeFile(destination.absolutePath, bounds)
+                        require(destination.length() > 0L && bounds.outWidth > 0 && bounds.outHeight > 0) {
+                            "الملف المحدد ليس صورة سليمة أو أنه تالف"
+                        }
+                        repository.addImage(
+                            RadiologyImageEntity(
+                                reportId = reportId,
+                                uri = android.net.Uri.fromFile(destination).toString(),
+                                filePath = destination.absolutePath,
+                                mimeType = mime,
+                            ),
+                        )
+                        repository.getImages(reportId)
+                    } catch (failure: Throwable) {
+                        destination.delete()
+                        throw failure
                     }
-                    repository.addImage(
-                        RadiologyImageEntity(
-                            reportId = reportId,
-                            uri = android.net.Uri.fromFile(destination).toString(),
-                            filePath = destination.absolutePath,
-                            mimeType = mime,
-                        ),
-                    )
-                    repository.getImages(reportId)
                     }
                 }.onSuccess {
                     images = it
