@@ -45,6 +45,58 @@ copy_test() {
 }
 copy_test BackupArchiveManagerTest.kt
 copy_test BackupArchiveManagerIntegrationTest.kt
+
+APP_GRADLE="$PROJECT/app/build.gradle.kts"
+python3 - "$APP_GRADLE" <<'PY'
+from pathlib import Path
+import sys
+
+p = Path(sys.argv[1])
+s = p.read_text(encoding="utf-8")
+
+def block_end(source: str, marker: str) -> int:
+    start = source.find(marker)
+    if start < 0:
+        raise SystemExit("GRADLE_BLOCK_MISSING=" + marker)
+    opening = source.find("{", start)
+    depth = 0
+    quoted = False
+    escaped = False
+    for i in range(opening, len(source)):
+        ch = source[i]
+        if quoted:
+            if escaped:
+                escaped = False
+            elif ch == "\\\\":
+                escaped = True
+            elif ch == '"':
+                quoted = False
+            continue
+        if ch == '"':
+            quoted = True
+        elif ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                return i
+    raise SystemExit("GRADLE_BLOCK_UNCLOSED=" + marker)
+
+if "org.robolectric:robolectric" not in s:
+    end = block_end(s, "dependencies {")
+    s = s[:end] + '    testImplementation("org.robolectric:robolectric:4.14.1")\\n' + s[end:]
+
+if "unitTests.isIncludeAndroidResources" not in s:
+    end = block_end(s, "android {")
+    s = s[:end] + """    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
+""" + s[end:]
+
+p.write_text(s, encoding="utf-8")
+print("BACKUP_ROBOLECTRIC_DEPENDENCY=org.robolectric:robolectric:4.14.1")
+print("BACKUP_ROBOLECTRIC_ANDROID_RESOURCES=ENABLED")
+PY
 LAB_REPO="$BASE/com/imam/muttaqeen/v9/data/repository/LabRepository.kt"
 python3 - "$LAB_REPO" <<'PY'
 from pathlib import Path
