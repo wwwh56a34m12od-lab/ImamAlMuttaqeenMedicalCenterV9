@@ -103,7 +103,7 @@ jobs:
               raise SystemExit(f"EXPECTED_ONE_HEALTH_OFFICE_RESOURCE; found={len(hits)}")
           idx = hits[0]
           before = lines[idx]
-          lines[idx] = '    <string name="health_office_sanaa">Health Office</string>\\n'
+          lines[idx] = '    <string name="health_office_sanaa">Health Office</string>\n'
           p.write_text("".join(lines), encoding="utf-8")
           final = p.read_text(encoding="utf-8")
           target = [line for line in final.splitlines() if 'name="health_office_sanaa"' in line]
