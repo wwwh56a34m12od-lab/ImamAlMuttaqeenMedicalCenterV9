@@ -30,6 +30,7 @@ for f in \
   copy_patch "$f"
 done
 copy_patch NavHost.kt
+copy_patch BackupArchiveManager.kt
 LAB_REPO="$BASE/com/imam/muttaqeen/v9/data/repository/LabRepository.kt"
 python3 - "$LAB_REPO" <<'PY'
 from pathlib import Path
