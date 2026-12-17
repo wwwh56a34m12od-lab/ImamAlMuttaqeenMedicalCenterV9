@@ -10,6 +10,7 @@ on:
       - "repair-patches/BackupArchiveManagerAndroidTest.kt"
       - "repair-patches/app-build.gradle.kts"
       - "repair-patches/libs.versions.toml"
+      - "ci-inputs/apply-feature-screen-integration.sh"
   workflow_dispatch:
 
 permissions:
