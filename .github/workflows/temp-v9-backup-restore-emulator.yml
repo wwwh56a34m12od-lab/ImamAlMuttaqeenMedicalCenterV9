@@ -1,0 +1,145 @@
+name: Temporary V9 backup restore Android emulator verification
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup-restore-emulator:
+    name: Verify V9 backup and restore on isolated Android emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    steps:
+      - name: Checkout immutable V9 source baseline
+        uses: actions/checkout@v4
+        with:
+          ref: 25967ca824acc662182e43fb9547c5fb67350615
+          path: baseline
+          persist-credentials: false
+
+      - name: Checkout feature-branch test overlays only
+        uses: actions/checkout@v4
+        with:
+          ref: temp/v9-feature-integration-2026-12-16
+          path: overlay
+          persist-credentials: false
+
+      - name: Verify immutable source archive and prepare isolated test source
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C baseline rev-parse HEAD)" = "25967ca824acc662182e43fb9547c5fb67350615"
+          test -f overlay/repair-patches/BackupArchiveManager.kt
+          test -f overlay/repair-patches/BackupArchiveManagerAndroidTest.kt
+          python3 - <<'PY'
+          import hashlib, pathlib, zipfile
+          archive = pathlib.Path("baseline/ImamAlMuttaqeenMedicalCenterV9_FULL.zip.zip")
+          if not archive.is_file():
+              raise SystemExit(f"Immutable source archive missing: {archive}")
+          raw = archive.read_bytes()
+          expected = "7f662923592cf30fffbd3a233cee5d85b426dfe4"
+          actual = hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\\0" + raw).hexdigest()
+          if actual != expected:
+              raise SystemExit(f"Immutable archive mismatch: expected {expected}; got {actual}")
+          with zipfile.ZipFile(archive) as zf:
+              zf.extractall("source")
+          print("IMMUTABLE_BASELINE_ARCHIVE=PASS", actual)
+          PY
+          APP="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app"
+          test -f "$APP/build.gradle.kts"
+          cp overlay/repair-patches/app-build.gradle.kts "$APP/build.gradle.kts"
+          cp overlay/repair-patches/libs.versions.toml "source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/gradle/libs.versions.toml"
+          cp overlay/repair-patches/BackupArchiveManager.kt "$APP/src/main/java/com/imam/muttaqeen/v9/core/backup/BackupArchiveManager.kt"
+          mkdir -p "$APP/src/androidTest/java/com/imam/muttaqeen/v9/core/backup"
+          cp overlay/repair-patches/BackupArchiveManagerAndroidTest.kt "$APP/src/androidTest/java/com/imam/muttaqeen/v9/core/backup/"
+          python3 - <<'PY'
+          import pathlib, re
+          p = pathlib.Path("source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/build.gradle.kts")
+          s = p.read_text()
+          s, a = re.subn(r'versionCode\\s*=\\s*\\d+', 'versionCode = 10', s, count=1)
+          s, b = re.subn(r'versionName\\s*=\\s*"[^"]+"', 'versionName = "9.0.1"', s, count=1)
+          if a != 1 or b != 1:
+              raise SystemExit("Could not align isolated test APK metadata to V9 9.0.1 (10)")
+          required = [
+              "androidTestImplementation(libs.androidx.junit)",
+              "androidTestImplementation(libs.androidx.test.core)",
+              "androidTestImplementation(libs.androidx.test.runner)",
+          ]
+          for item in required:
+              if item not in s:
+                  raise SystemExit("Missing Android test dependency: " + item)
+          p.write_text(s)
+          print("ISOLATED_TEST_SOURCE=PASS")
+          print("TEST_ONLY_PACKAGE=com.imam.muttaqeen.v9")
+          print("TEST_ONLY_VERSION=9.0.1 (10)")
+          PY
+          echo "Overlay commit: $(git -C overlay rev-parse HEAD)"
+          echo "No user device, production database, schema, or migration is accessed by this workflow."
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK and emulator image
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0 emulator system-images;android-35;google_apis;x86_64"
+
+      - name: Install Gradle 8.11.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Check KVM availability
+        shell: bash
+        run: |
+          set +e
+          if test -c /dev/kvm && test -r /dev/kvm && test -w /dev/kvm; then
+            emulator -accel-check
+            echo "KVM_ACCELERATION=AVAILABLE"
+          else
+            echo "KVM_ACCELERATION=UNAVAILABLE; software emulation will be used"
+          fi
+
+      - name: Run backup restore instrumentation tests on a clean emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          disable-linux-hw-accel: true
+          cores: 2
+          ram-size: 2048M
+          heap-size: 512M
+          emulator-boot-timeout: 900
+          emulator-options: "-no-snapshot -no-window -no-audio -no-boot-anim -camera-back none -gpu swiftshader_indirect"
+          working-directory: source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9
+          script: gradle :app:connectedDebugAndroidTest --no-daemon --max-workers=2 --stacktrace
+
+      - name: Capture emulator diagnostics
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          adb start-server
+          adb devices -l
+          adb -s emulator-5554 get-state
+          adb -s emulator-5554 logcat -b all -d -v time 2>&1 | tail -n 500
+
+      - name: Upload Android instrumentation reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v9-backup-restore-emulator-results
+          path: |
+            source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/build/reports/androidTests/
+            source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/build/outputs/androidTest-results/
+            source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/build/reports/tests/
+          if-no-files-found: warn
+          retention-days: 7
