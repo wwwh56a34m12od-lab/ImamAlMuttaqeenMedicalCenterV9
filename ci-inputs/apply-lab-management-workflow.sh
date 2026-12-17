@@ -150,7 +150,7 @@ fun LabManagementScreen(patientId: Long? = null, onBack: () -> Unit) {
                             Text("${order.orderNumber} • مريض ${order.patientId} • زيارة ${order.visitId ?: "—"}")
                             Text("الحالة: ${order.status}")
                             val next = when (order.status) { "requested" -> "received"; "received" -> "in_progress"; "in_progress" -> "completed"; "completed" -> "reviewed"; else -> null }
-                            if (next != null && order.status != "in_progress") {
+                            if (next != null) {
                                 Text("تغيير الحالة إلى $next", color = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.clickable { scope.launch {
                                         runCatching {
