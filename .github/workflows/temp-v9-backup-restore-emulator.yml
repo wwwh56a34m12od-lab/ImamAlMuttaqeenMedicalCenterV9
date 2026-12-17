@@ -60,6 +60,7 @@ jobs:
           test -f "$APP/build.gradle.kts"
           cp overlay/repair-patches/app-build.gradle.kts "$APP/build.gradle.kts"
           cp overlay/repair-patches/libs.versions.toml "source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/gradle/libs.versions.toml"
+          mkdir -p "$APP/src/main/java/com/imam/muttaqeen/v9/core/backup"
           cp overlay/repair-patches/BackupArchiveManager.kt "$APP/src/main/java/com/imam/muttaqeen/v9/core/backup/BackupArchiveManager.kt"
           mkdir -p "$APP/src/androidTest/java/com/imam/muttaqeen/v9/core/backup"
           cp overlay/repair-patches/BackupArchiveManagerAndroidTest.kt "$APP/src/androidTest/java/com/imam/muttaqeen/v9/core/backup/"
@@ -136,10 +137,14 @@ jobs:
         shell: bash
         run: |
           set +e
-          adb start-server
-          adb devices -l
-          adb -s emulator-5554 get-state
-          adb -s emulator-5554 logcat -b all -d -v time 2>&1 | tail -n 500
+          if command -v adb >/dev/null 2>&1; then
+            adb start-server
+            adb devices -l
+            adb -s emulator-5554 get-state
+            adb -s emulator-5554 logcat -b all -d -v time 2>&1 | tail -n 500
+          else
+            echo "ANDROID_SDK_NOT_INITIALIZED; emulator setup was not reached."
+          fi
 
       - name: Upload Android instrumentation reports
         if: always()
