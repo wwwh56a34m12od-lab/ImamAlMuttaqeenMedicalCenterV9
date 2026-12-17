@@ -25,7 +25,7 @@ object BackupArchiveManager {
     private data class ImageRecord(val id: Long, val file: File)
 
     internal fun validateImagePath(path: String): String {
-        require(path.startsWith("radiology/") && !path.contains("\\\\") &&
+        require(path.startsWith("radiology/") && !path.contains('\\\\') &&
             path.split("/").drop(1).all { it.isNotBlank() && it != "." && it != ".." }) {
             "مسار صورة غير آمن"
         }
@@ -207,10 +207,9 @@ object BackupArchiveManager {
             for (index in 0 until count) {
                 val id = props.getProperty("image.$index.id")?.toLongOrNull() ?: error("معرف صورة مفقود")
                 val path = props.getProperty("image.$index.path") ?: error("مسار صورة مفقود")
-                require(id > 0L && path.startsWith("radiology/") && !path.contains("..") && !path.contains("\\")) {
-                    "معرف أو مسار صورة غير آمن"
-                }
+                validateImagePath(path)
                 require(imageMappings.put(id, path) == null) { "معرف صورة مكرر في البيان" }
+                require(imageMappings.values.count { it == path } == 1) { "مسار صورة مكرر في البيان" }
                 expectedEntries += path
                 val image = File(stage, path)
                 require(image.isFile && image.length() > 0L && matchesSha256(image, props.getProperty("image.$index.sha256"))) {
