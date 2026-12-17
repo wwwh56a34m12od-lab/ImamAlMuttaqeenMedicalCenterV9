@@ -80,13 +80,22 @@ object BackupArchiveManager {
             newDbMoved = true
             // Keep .before-restore files as a recovery point; cleanup is a separate, explicit operation.
         } catch (failure: Throwable) {
-            try {
-                if (newDbMoved && liveDb.exists()) require(liveDb.delete()) { "تعذر إزالة قاعدة البيانات الجديدة أثناء التراجع" }
-                if (oldDbMoved && oldDb.exists()) require(rename(oldDb, liveDb)) { "تعذر استعادة قاعدة البيانات السابقة" }
-                if (newImagesMoved && liveImages.exists()) require(liveImages.deleteRecursively()) { "تعذر إزالة صور الاستعادة أثناء التراجع" }
-                if (oldImagesMoved && oldImages.exists()) require(rename(oldImages, liveImages)) { "تعذر استعادة مجلد الصور السابق" }
-            } catch (rollbackFailure: Throwable) {
-                failure.addSuppressed(rollbackFailure)
+            fun rollback(action: () -> Unit) {
+                try { action() } catch (rollbackFailure: Throwable) {
+                    failure.addSuppressed(rollbackFailure)
+                }
+            }
+            if (newDbMoved && liveDb.exists()) {
+                rollback { check(liveDb.delete()) { "تعذر إزالة قاعدة البيانات الجديدة أثناء التراجع" } }
+            }
+            if (oldDbMoved && oldDb.exists()) {
+                rollback { check(rename(oldDb, liveDb)) { "تعذر استعادة قاعدة البيانات السابقة" } }
+            }
+            if (newImagesMoved && liveImages.exists()) {
+                rollback { check(liveImages.deleteRecursively()) { "تعذر إزالة صور الاستعادة أثناء التراجع" } }
+            }
+            if (oldImagesMoved && oldImages.exists()) {
+                rollback { check(rename(oldImages, liveImages)) { "تعذر استعادة مجلد الصور السابق" } }
             }
             throw failure
         }
@@ -209,7 +218,6 @@ object BackupArchiveManager {
                 val path = props.getProperty("image.$index.path") ?: error("مسار صورة مفقود")
                 validateImagePath(path)
                 require(imageMappings.put(id, path) == null) { "معرف صورة مكرر في البيان" }
-                require(imageMappings.values.count { it == path } == 1) { "مسار صورة مكرر في البيان" }
                 expectedEntries += path
                 val image = File(stage, path)
                 require(image.isFile && image.length() > 0L && matchesSha256(image, props.getProperty("image.$index.sha256"))) {
@@ -217,6 +225,7 @@ object BackupArchiveManager {
                 }
             }
             require(zipNames == expectedEntries) { "محتويات الأرشيف لا تطابق بيان الصور" }
+            validateImageMappings(imageMappings.entries.map { it.key to it.value })
 
             val sqlite = SQLiteDatabase.openDatabase(dbStage.absolutePath, null, SQLiteDatabase.OPEN_READWRITE)
             try {
