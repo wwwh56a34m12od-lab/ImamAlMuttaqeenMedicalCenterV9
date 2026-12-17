@@ -1,6 +1,7 @@
 package com.imam.muttaqeen.v9.core.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.remember
@@ -109,15 +110,20 @@ fun AppNavHost(navController: NavHostController) {
             arguments = listOf(navArgument("patientId") { type = NavType.LongType }),
         ) { entry ->
             val patientId = entry.arguments?.getLong("patientId") ?: return@composable
-            if (patientId <= 0L) {
-                PendingFeatureScreen("لعرض الزيارات، افتح ملف المريض أولاً ثم اختر سجل الزيارات.")
-            } else {
+            if (patientId > 0L) {
                 VisitListScreen(
                     patientId = patientId,
                     onBack = { navController.popBackStack() },
                     onAddVisit = { navController.navigate("visit_form/$patientId") },
                     onOpenVisit = { visitId -> navController.navigate("diagnosis/$patientId/$visitId") },
                 )
+            } else {
+                LaunchedEffect(Unit) {
+                    navController.navigate("patients") {
+                        popUpTo("dashboard") { inclusive = false }
+                        launchSingleTop = true
+                    }
+                }
             }
         }
         composable(
@@ -164,8 +170,16 @@ fun AppNavHost(navController: NavHostController) {
             arguments = listOf(navArgument("patientId") { type = NavType.LongType; defaultValue = -1L }),
         ) { entry ->
             val id = entry.arguments?.getLong("patientId") ?: -1L
-            if (id > 0L) PrescriptionScreen(patientId = id, onBack = { navController.popBackStack() })
-            else PendingFeatureScreen("افتح ملف المريض أولاً لإنشاء وصفة مرتبطة به.")
+            if (id > 0L) {
+                PrescriptionScreen(patientId = id, onBack = { navController.popBackStack() })
+            } else {
+                LaunchedEffect(Unit) {
+                    navController.navigate("patients") {
+                        popUpTo("dashboard") { inclusive = false }
+                        launchSingleTop = true
+                    }
+                }
+            }
         }
         composable(
             route = "maternity/{patientId}",
@@ -210,12 +224,3 @@ fun AppNavHost(navController: NavHostController) {
     }
 }
 
-@Composable
-private fun PendingFeatureScreen(message: String) {
-    androidx.compose.material3.Scaffold { padding ->
-        androidx.compose.material3.Text(
-            text = message,
-            modifier = androidx.compose.ui.Modifier.padding(padding).padding(24.dp),
-        )
-    }
-}
