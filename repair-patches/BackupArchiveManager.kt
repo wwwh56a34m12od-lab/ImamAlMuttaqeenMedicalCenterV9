@@ -103,7 +103,15 @@ object BackupArchiveManager {
     }
 
     fun export(context: Context, database: RoomDatabase, output: OutputStream) {
-        database.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(TRUNCATE)").use { }
+        database.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(TRUNCATE)").use { cursor ->
+            require(cursor.moveToFirst()) { "تعذر تنفيذ نقطة تحقق WAL قبل النسخ الاحتياطي" }
+            val busy = cursor.getInt(0)
+            val frames = cursor.getInt(1)
+            val checkpointed = cursor.getInt(2)
+            require(busy == 0 && (frames < 0 || checkpointed >= frames)) {
+                "لم تكتمل نقطة تحقق WAL؛ busy=$busy, frames=$frames, checkpointed=$checkpointed"
+            }
+        }
         val dbFile = context.getDatabasePath(DATABASE_NAME)
         require(dbFile.isFile && dbFile.length() > 0L) { "ملف قاعدة البيانات غير موجود" }
         val imageRoot = File(context.filesDir, "radiology").canonicalFile
