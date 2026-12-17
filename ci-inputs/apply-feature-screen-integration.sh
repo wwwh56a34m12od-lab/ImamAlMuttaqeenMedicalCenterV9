@@ -33,36 +33,15 @@ copy_patch NavHost.kt
 copy_patch BackupArchiveManager.kt
 
 if [[ "${V9_BACKUP_TEST_ONLY:-false}" == "true" ]]; then
-  # The backup/restore test uses the archive's existing laboratory screen.
-  # The separately patched LabScreen.kt targets a newer LabRepository API
-  # not present in the selected archive and is intentionally not overlaid here.
+  # The immutable source archive contains lab data/DAO/repository files but
+  # no laboratory UI screen. Keep the incompatible LabScreen patch out.
+  # The primary NavHost patch has removed destinations for that absent UI.
   NAV="$BASE/com/imam/muttaqeen/v9/core/navigation/NavHost.kt"
-  python3 - "$NAV" <<'PY'
-from pathlib import Path
-import sys
-p = Path(sys.argv[1])
-s = p.read_text(encoding="utf-8")
-s = s.replace(
-    "import com.imam.muttaqeen.v9.feature.laboratory.LabScreen",
-    "import com.imam.muttaqeen.v9.feature.laboratory.LabManagementScreen",
-)
-s = s.replace(
-    'LabScreen(onBack = { navController.popBackStack() }, initialPatientId = id)',
-    'LabManagementScreen(patientId = id, onBack = { navController.popBackStack() })',
-)
-s = s.replace(
-    'LabScreen(onBack = { navController.popBackStack() })',
-    'LabManagementScreen(onBack = { navController.popBackStack() })',
-)
-if "LabScreen" in s:
-    raise SystemExit("BACKUP_TEST_LAB_SCREEN_OVERLAY_REMAINS")
-if "LabManagementScreen" not in s:
-    raise SystemExit("ARCHIVE_LAB_MANAGEMENT_SCREEN_REFERENCE_MISSING")
-p.write_text(s, encoding="utf-8")
-print("BACKUP_TEST_ARCHIVE_LAB_SCREEN_API=PASS")
-PY
-else
-  copy_patch LabScreen.kt
+  if grep -Eq 'LabScreen|feature\\.laboratory|lab_order\\?patientId|composable\\("laboratory"\\)' "$NAV"; then
+    echo "BACKUP_TEST_STALE_LAB_NAVIGATION_REFERENCE_REMAINS"
+    exit 1
+  fi
+  echo "BACKUP_TEST_INCOMPATIBLE_LAB_UI_EXCLUDED=PASS"
 fi
 
 # Align the application entry point and manual dependency graph with the
