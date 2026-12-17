@@ -3,33 +3,32 @@ set -euo pipefail
 PROJECT="${1:?project directory required}"
 python3 - "$PROJECT" <<'PY'
 from pathlib import Path
-import xml.etree.ElementTree as ET
-import sys
+import re, sys
 project=Path(sys.argv[1])
 manifest=project/"app/src/main/AndroidManifest.xml"
 if not manifest.is_file(): raise SystemExit("ANDROID_MANIFEST_NOT_FOUND")
-tree=ET.parse(manifest); root=tree.getroot()
-android="{http://schemas.android.com/apk/res/android}"
-app=root.find("application")
-if app is None: raise SystemExit("APPLICATION_NODE_MISSING")
-authority="${applicationId}.fileprovider"
-for provider in app.findall("provider"):
-    if provider.get(android+"authorities")==authority:
-        raise SystemExit("FILE_PROVIDER_ALREADY_EXISTS_REVIEW_REQUIRED")
-provider=ET.SubElement(app,"provider",{
-    android+"name":"androidx.core.content.FileProvider",
-    android+"authorities":authority,
-    android+"exported":"false",
-    android+"grantUriPermissions":"true"
-})
-meta=ET.SubElement(provider,"meta-data",{
-    android+"name":"android.support.FILE_PROVIDER_PATHS",
-    android+"resource":"@xml/radiology_file_paths"
-})
-tree.write(manifest,encoding="utf-8",xml_declaration=True)
+text=manifest.read_text(encoding="utf-8")
+if 'xmlns:android="http://schemas.android.com/apk/res/android"' not in text:
+    text,n=re.subn(r'<manifest\b', '<manifest xmlns:android="http://schemas.android.com/apk/res/android"', text, count=1)
+    if n != 1: raise SystemExit("MANIFEST_ROOT_TAG_MISSING")
+if "androidx.core.content.FileProvider" in text:
+    raise SystemExit("FILE_PROVIDER_ALREADY_EXISTS_REVIEW_REQUIRED")
+provider='''
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/radiology_file_paths" />
+        </provider>
+'''
+text,n=re.subn(r'</application\s*>', provider+'\n    </application>', text, count=1)
+if n != 1: raise SystemExit("APPLICATION_CLOSE_TAG_MISSING")
+manifest.write_text(text,encoding="utf-8")
 xml_dir=project/"app/src/main/res/xml"; xml_dir.mkdir(parents=True,exist_ok=True)
-paths=xml_dir/"radiology_file_paths.xml"
-paths.write_text('''<?xml version="1.0" encoding="utf-8"?>
+(xml_dir/"radiology_file_paths.xml").write_text('''<?xml version="1.0" encoding="utf-8"?>
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
     <cache-path name="radiology_camera_temp" path="radiology-camera/" />
 </paths>
