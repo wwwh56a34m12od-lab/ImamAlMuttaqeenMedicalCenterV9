@@ -370,6 +370,29 @@ jobs:
           grep -q "version = 1" "$PROJECT/app/src/main/java/com/imam/muttaqeen/v9/data/local/AppDatabase.kt"
           echo "LAB_MANAGEMENT_SCREEN_PERMISSION_AND_SCHEMA_ASSERTIONS=PASS"
 
+      - name: Integrate laboratory report PDF printing and audit backup attachment scope
+        if: github.ref_name == 'temp/v9-feature-integration-2026-12-16'
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROJECT="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9"
+          bash ci-inputs/apply-lab-report-print.sh "$PROJECT"
+          SRC="$PROJECT/app/src/main/java/com/imam/muttaqeen/v9"
+          ENTITY="$SRC/data/local/entity/LabEntities.kt"
+          REPO="$SRC/data/repository/LabRepository.kt"
+          BACKUP="$SRC/core/backup/BackupArchiveManager.kt"
+          grep -q 'LabReportPrinter.print(context' "$SRC/feature/laboratory/LabManagementScreen.kt"
+          grep -q 'PrintHelper.letterheadHtml' "$SRC/core/printing/LabReportPrinter.kt"
+          grep -q '<html dir="rtl" lang="ar">' "$SRC/core/printing/PrintHelper.kt"
+          grep -q 'ic_center_logo.jpg' "$SRC/core/printing/PrintHelper.kt"
+          grep -q 'val filePath: String? = null' "$ENTITY"
+          grep -q 'suspend fun addResultAttachment(attachment: LabResultAttachmentEntity)' "$REPO"
+          grep -q 'name == DATABASE_NAME || name == "manifest.properties"' "$BACKUP"
+          grep -q 'name.startsWith("radiology/")' "$BACKUP"
+          grep -q 'radiology.before-restore' "$BACKUP"
+          grep -q 'DATABASE_NAME.before-restore' "$BACKUP"
+          echo "LAB_REPORT_PRINT_AND_ATTACHMENT_STORAGE_AUDIT=PASS"
+
       - name: Configure secure radiology camera FileProvider
         if: github.ref_name == 'temp/v9-feature-integration-2026-12-16'
         shell: bash
