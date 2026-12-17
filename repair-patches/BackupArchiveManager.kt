@@ -24,6 +24,75 @@ object BackupArchiveManager {
 
     private data class ImageRecord(val id: Long, val file: File)
 
+    internal fun validateImagePath(path: String): String {
+        require(path.startsWith("radiology/") && !path.contains("\\\\") &&
+            path.split("/").drop(1).all { it.isNotBlank() && it != "." && it != ".." }) {
+            "مسار صورة غير آمن"
+        }
+        return path
+    }
+
+    internal fun validateImageMappings(mappings: List<Pair<Long, String>>): Int {
+        val ids = mutableSetOf<Long>()
+        val paths = mutableSetOf<String>()
+        mappings.forEach { (id, path) ->
+            require(id > 0L && ids.add(id)) { "معرف صورة مكرر أو غير صالح" }
+            validateImagePath(path)
+            require(paths.add(path)) { "مسار صورة مكرر في البيان" }
+        }
+        return mappings.size
+    }
+
+    internal fun addUniqueZipEntry(names: MutableSet<String>, name: String) {
+        require(names.add(name)) { "اسم ملف مكرر داخل النسخة الاحتياطية: $name" }
+    }
+
+    internal fun matchesSha256(file: File, expected: String?): Boolean {
+        if (expected == null || !expected.matches(Regex("[0-9a-fA-F]{64}"))) return false
+        return sha256(file).equals(expected, ignoreCase = true)
+    }
+
+    internal fun swapRestoreFiles(
+        liveDb: File,
+        newDb: File,
+        oldDb: File,
+        liveImages: File,
+        newImages: File,
+        oldImages: File,
+        rename: (File, File) -> Boolean = { from, to -> from.renameTo(to) },
+    ) {
+        var oldDbMoved = false
+        var newDbMoved = false
+        var oldImagesMoved = false
+        var newImagesMoved = false
+        try {
+            if (liveImages.exists()) {
+                require(rename(liveImages, oldImages)) { "تعذر حفظ مجلد الصور الحالي قبل الاستعادة" }
+                oldImagesMoved = true
+            }
+            require(rename(newImages, liveImages)) { "تعذر وضع صور النسخة الاحتياطية" }
+            newImagesMoved = true
+            if (liveDb.exists()) {
+                require(rename(liveDb, oldDb)) { "تعذر حفظ قاعدة البيانات الحالية" }
+                oldDbMoved = true
+            }
+            require(rename(newDb, liveDb)) { "تعذر تفعيل قاعدة البيانات المستعادة" }
+            newDbMoved = true
+            // Keep .before-restore files as a recovery point; cleanup is a separate, explicit operation.
+        } catch (failure: Throwable) {
+            try {
+                if (newDbMoved && liveDb.exists()) require(liveDb.delete()) { "تعذر إزالة قاعدة البيانات الجديدة أثناء التراجع" }
+                if (oldDbMoved && oldDb.exists()) require(rename(oldDb, liveDb)) { "تعذر استعادة قاعدة البيانات السابقة" }
+                if (newImagesMoved && liveImages.exists()) require(liveImages.deleteRecursively()) { "تعذر إزالة صور الاستعادة أثناء التراجع" }
+                if (oldImagesMoved && oldImages.exists()) require(rename(oldImages, liveImages)) { "تعذر استعادة مجلد الصور السابق" }
+            } catch (rollbackFailure: Throwable) {
+                failure.addSuppressed(rollbackFailure)
+            }
+            throw failure
+        }
+        check(newDbMoved) { "لم تكتمل عملية الاستعادة" }
+    }
+
     fun export(context: Context, database: RoomDatabase, output: OutputStream) {
         database.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(TRUNCATE)").use { }
         val dbFile = context.getDatabasePath(DATABASE_NAME)
@@ -105,7 +174,7 @@ object BackupArchiveManager {
                         (name.startsWith("radiology/") && name.length > "radiology/".length)) {
                         "ملف غير معروف داخل النسخة الاحتياطية: $name"
                     }
-                    require(zipNames.add(name)) { "اسم ملف مكرر داخل النسخة الاحتياطية: $name" }
+                    addUniqueZipEntry(zipNames, name)
                     val target = File(stage, name)
                     require(target.canonicalPath.startsWith(stage.canonicalPath + File.separator)) { "تجاوز مسار الاستعادة" }
                     target.parentFile?.mkdirs()
@@ -144,8 +213,8 @@ object BackupArchiveManager {
                 require(imageMappings.put(id, path) == null) { "معرف صورة مكرر في البيان" }
                 expectedEntries += path
                 val image = File(stage, path)
-                require(image.isFile && image.length() > 0L && sha256(image) == props.getProperty("image.$index.sha256")) {
-                    "الصورة غير مكتملة أو تالفة: $path"
+                require(image.isFile && image.length() > 0L && matchesSha256(image, props.getProperty("image.$index.sha256"))) {
+                    "الصورة غير مكتملة أو تالفة أو بصمة SHA-256 غير صالحة: $path"
                 }
             }
             require(zipNames == expectedEntries) { "محتويات الأرشيف لا تطابق بيان الصور" }
@@ -200,33 +269,7 @@ object BackupArchiveManager {
             val shmFile = File(liveDb.absolutePath + "-shm")
             require(!walFile.exists() || walFile.delete()) { "تعذر إغلاق ملف WAL قبل الاستعادة" }
             require(!shmFile.exists() || shmFile.delete()) { "تعذر إغلاق ملف SHM قبل الاستعادة" }
-            var oldDbMoved = false
-            var newDbMoved = false
-            var oldImagesMoved = false
-            var newImagesMoved = false
-            try {
-                if (liveImages.exists()) {
-                    require(liveImages.renameTo(oldImages)) { "تعذر حفظ مجلد الصور الحالي قبل الاستعادة" }
-                    oldImagesMoved = true
-                }
-                require(newImages.renameTo(liveImages)) { "تعذر وضع صور النسخة الاحتياطية" }
-                newImagesMoved = true
-                if (liveDb.exists()) {
-                    require(liveDb.renameTo(oldDb)) { "تعذر حفظ قاعدة البيانات الحالية" }
-                    oldDbMoved = true
-                }
-                require(newDb.renameTo(liveDb)) { "تعذر تفعيل قاعدة البيانات المستعادة" }
-                newDbMoved = true
-                oldDb.delete()
-                oldImages.deleteRecursively()
-            } catch (failure: Throwable) {
-                if (newDbMoved) liveDb.delete()
-                if (oldDbMoved && oldDb.exists()) oldDb.renameTo(liveDb)
-                if (newImagesMoved) liveImages.deleteRecursively()
-                if (oldImagesMoved && oldImages.exists()) oldImages.renameTo(liveImages)
-                throw failure
-            }
-            require(newDbMoved) { "لم تكتمل عملية الاستعادة" }
+            swapRestoreFiles(liveDb, newDb, oldDb, liveImages, newImages, oldImages)
             return count
         } finally {
             stage.deleteRecursively()
