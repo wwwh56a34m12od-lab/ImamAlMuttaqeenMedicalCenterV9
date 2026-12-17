@@ -25,7 +25,7 @@ object BackupArchiveManager {
     private data class ImageRecord(val id: Long, val file: File)
 
     internal fun validateImagePath(path: String): String {
-        require(path.startsWith("radiology/") && !path.contains('\\\\') &&
+        require(path.startsWith("radiology/") && !path.contains('\\') &&
             path.split("/").drop(1).all { it.isNotBlank() && it != "." && it != ".." }) {
             "مسار صورة غير آمن"
         }
