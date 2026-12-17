@@ -330,6 +330,8 @@ fun RadiologyScreen(onBack: () -> Unit, initialPatientId: Long? = null) {
                                     runCatching {
                                         val tempDir = File(context.cacheDir, "radiology-camera").apply { mkdirs() }
                                         check(tempDir.isDirectory) { "تعذر إنشاء ملف التصوير المؤقت" }
+                                        val staleBefore = System.currentTimeMillis() - 24L * 60L * 60L * 1000L
+                                        tempDir.listFiles()?.filter { it.isFile && it.lastModified() < staleBefore }?.forEach { it.delete() }
                                         val temp = File.createTempFile("radiology_", ".jpg", tempDir)
                                         val contentUri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", temp)
                                         pendingCameraFile = temp
