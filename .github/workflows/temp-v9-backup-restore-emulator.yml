@@ -88,6 +88,34 @@ jobs:
           echo "Overlay commit: $(git -C overlay rev-parse HEAD)"
           echo "No user device, production database, schema, or migration is accessed by this workflow."
 
+      - name: Diagnose malformed English string resource escapes
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib, re
+          root = pathlib.Path("source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/src/main/res")
+          path = root / "values-en/strings.xml"
+          if not path.is_file():
+              raise SystemExit("VALUES_EN_STRINGS_XML_NOT_FOUND")
+          lines = path.read_text(encoding="utf-8").splitlines()
+          print("RESOURCE_FILE=", path)
+          for number, line in enumerate(lines, 1):
+              if "health_office_sanaa" in line or re.search(r"\\\\u", line):
+                  print(f"LINE_{number}_REPR={line!r}")
+          bad = []
+          for number, line in enumerate(lines, 1):
+              for match in re.finditer(r"\\\\u", line):
+                  tail = line[match.start()+2:match.start()+6]
+                  if not re.fullmatch(r"[0-9a-fA-F]{4}", tail):
+                      bad.append((number, line, tail))
+          if bad:
+              for number, line, tail in bad:
+                  print(f"INVALID_UNICODE_ESCAPE line={number} next4={tail!r} text={line!r}")
+          else:
+              print("NO_INVALID_BACKSLASH_U_PATTERN_FOUND")
+          PY
+
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
