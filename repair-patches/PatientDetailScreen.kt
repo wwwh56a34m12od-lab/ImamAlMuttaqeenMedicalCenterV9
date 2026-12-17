@@ -95,7 +95,7 @@ fun PatientDetailScreen(
                         onNavigate("visits/$patientId")
                     }
                     MedicalCard("المختبر", "طلبات الفحوص", Icons.Default.Science) {
-                        onNavigate("lab_order?patientId=$patientId")
+                        onNavigate("laboratory?patientId=$patientId")
                     }
                     MedicalCard("الأشعة والسونار", "طلبات الفحوص الإشعاعية", Icons.Default.LocalHospital) {
                         onNavigate("radiology_order?patientId=$patientId")
