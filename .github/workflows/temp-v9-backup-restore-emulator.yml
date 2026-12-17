@@ -40,7 +40,7 @@ jobs:
               raise SystemExit(f"Immutable source archive missing: {archive}")
           raw = archive.read_bytes()
           expected = "7f662923592cf30fffbd3a233cee5d85b426dfe4"
-          actual = hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\\0" + raw).hexdigest()
+          actual = hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest()
           if actual != expected:
               raise SystemExit(f"Immutable archive mismatch: expected {expected}; got {actual}")
           with zipfile.ZipFile(archive) as zf:
@@ -58,8 +58,8 @@ jobs:
           import pathlib, re
           p = pathlib.Path("source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/build.gradle.kts")
           s = p.read_text()
-          s, a = re.subn(r'versionCode\\s*=\\s*\\d+', 'versionCode = 10', s, count=1)
-          s, b = re.subn(r'versionName\\s*=\\s*"[^"]+"', 'versionName = "9.0.1"', s, count=1)
+          s, a = re.subn(r'versionCode\s*=\s*\d+', 'versionCode = 10', s, count=1)
+          s, b = re.subn(r'versionName\s*=\s*"[^"]+"', 'versionName = "9.0.1"', s, count=1)
           if a != 1 or b != 1:
               raise SystemExit("Could not align isolated test APK metadata to V9 9.0.1 (10)")
           required = [
