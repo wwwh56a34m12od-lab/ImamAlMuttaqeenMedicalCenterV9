@@ -104,6 +104,33 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
+      - name: Ensure Android emulator binary is installed and on PATH
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          if [[ -z "$SDK_ROOT" ]]; then
+            echo "ANDROID_SDK_ROOT_AND_ANDROID_HOME_ARE_EMPTY"
+            env | grep -E '^ANDROID_' || true
+            exit 1
+          fi
+          if [[ ! -x "$SDK_ROOT/emulator/emulator" ]]; then
+            SDKMANAGER="$(command -v sdkmanager || true)"
+            if [[ -z "$SDKMANAGER" && -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]]; then
+              SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+            fi
+            if [[ -z "$SDKMANAGER" ]]; then
+              echo "SDKMANAGER_NOT_FOUND; cannot install Android emulator package"
+              find "$SDK_ROOT" -maxdepth 4 -type f -name sdkmanager -print || true
+              exit 1
+            fi
+            "$SDKMANAGER" --install "emulator"
+          fi
+          test -x "$SDK_ROOT/emulator/emulator"
+          echo "$SDK_ROOT/emulator" >> "$GITHUB_PATH"
+          echo "ANDROID_EMULATOR_BINARY=$SDK_ROOT/emulator/emulator"
+          "$SDK_ROOT/emulator/emulator" -version
+
       - name: Enable KVM group permissions
         shell: bash
         run: |
@@ -117,6 +144,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           sudo chmod 0666 /dev/kvm
           ls -l /dev/kvm
+          command -v emulator
           emulator -accel-check
           echo "KVM_ACCELERATION=AVAILABLE"
 
