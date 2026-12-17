@@ -32,6 +32,12 @@ done
 copy_patch NavHost.kt
 copy_patch BackupArchiveManager.kt
 
+# Align the application entry point and manual dependency graph with the
+# exact repository implementations used by the integrated screens.
+for f in ImamMedicalApp.kt AppContainer.kt PasswordHasher.kt DashboardViewModel.kt VisitRepository.kt MainActivity.kt; do
+  copy_patch "$f"
+done
+
 copy_test() {
   local name="$1"
   local file="$ROOT/repair-patches/$name"
