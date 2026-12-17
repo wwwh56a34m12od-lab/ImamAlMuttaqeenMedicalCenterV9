@@ -65,6 +65,8 @@ class BackupArchiveManagerTest {
             val digest = MessageDigest.getInstance("SHA-256").digest(file.readBytes())
                 .joinToString("") { "%02x".format(it) }
             assertTrue(BackupArchiveManager.matchesSha256(file, digest))
+            file.writeText("tampered-image-bytes")
+            assertFalse(BackupArchiveManager.matchesSha256(file, digest))
             assertFalse(BackupArchiveManager.matchesSha256(file, "0".repeat(64)))
             assertFalse(BackupArchiveManager.matchesSha256(file, "invalid"))
             assertFalse(BackupArchiveManager.matchesSha256(file, null))
@@ -89,6 +91,38 @@ class BackupArchiveManagerTest {
             assertEquals("old-db", oldDb.readText())
             assertEquals("new-image", File(liveImages, "new.jpg").readText())
             assertEquals("old-image", File(oldImages, "old.jpg").readText())
+        } finally { dir.deleteRecursively() }
+    }
+
+    @Test fun rollbackContinuesRestoringImagesWhenDatabaseRollbackAlsoFails() {
+        val dir = Files.createTempDirectory("v9-backup-rollback-secondary-failure").toFile()
+        try {
+            val liveDb = File(dir, "imam_v9.db").apply { writeText("old-db") }
+            val newDb = File(dir, "imam_v9.db.restore").apply { writeText("new-db") }
+            val oldDb = File(dir, "imam_v9.db.before-restore")
+            val liveImages = File(dir, "radiology").apply {
+                mkdirs(); File(this, "old.jpg").writeText("old-image")
+            }
+            val newImages = File(dir, "stage-radiology").apply {
+                mkdirs(); File(this, "new.jpg").writeText("new-image")
+            }
+            val oldImages = File(dir, "radiology.before-restore")
+            val failure = assertThrows(IllegalArgumentException::class.java) {
+                BackupArchiveManager.swapRestoreFiles(
+                    liveDb, newDb, oldDb, liveImages, newImages, oldImages
+                ) { from, to ->
+                    if ((from == newDb && to == liveDb) || (from == oldDb && to == liveDb)) {
+                        false
+                    } else {
+                        from.renameTo(to)
+                    }
+                }
+            }
+            assertTrue(failure.suppressed.isNotEmpty())
+            assertFalse(liveDb.exists())
+            assertTrue(oldDb.exists())
+            assertEquals("old-image", File(liveImages, "old.jpg").readText())
+            assertFalse(oldImages.exists())
         } finally { dir.deleteRecursively() }
     }
 
