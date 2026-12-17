@@ -1,6 +1,15 @@
 name: Temporary V9 backup restore Android emulator verification
 
 on:
+  push:
+    branches:
+      - temp/v9-feature-integration-2026-12-16
+    paths:
+      - ".github/workflows/temp-v9-backup-restore-emulator.yml"
+      - "repair-patches/BackupArchiveManager.kt"
+      - "repair-patches/BackupArchiveManagerAndroidTest.kt"
+      - "repair-patches/app-build.gradle.kts"
+      - "repair-patches/libs.versions.toml"
   workflow_dispatch:
 
 permissions:
