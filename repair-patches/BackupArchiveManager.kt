@@ -21,7 +21,7 @@ object BackupArchiveManager {
     private const val FORMAT_VERSION = "V9_BACKUP_1"
 
     fun export(context: Context, database: RoomDatabase, output: OutputStream) {
-        database.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(FULL)").use { }
+        database.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(TRUNCATE)").use { }
         val dbFile = context.getDatabasePath(DATABASE_NAME)
         require(dbFile.isFile && dbFile.length() > 0L) { "ملف قاعدة البيانات غير موجود" }
         val imageRoot = File(context.filesDir, "radiology")
@@ -117,6 +117,8 @@ object BackupArchiveManager {
             val newImages = if (stagedImages.isDirectory) stagedImages else File(stage, "radiology-empty").apply { mkdirs() }
 
             database.close()
+            File(liveDb.absolutePath + "-wal").delete()
+            File(liveDb.absolutePath + "-shm").delete()
             var oldDbMoved = false
             var newDbMoved = false
             var oldImagesMoved = false
