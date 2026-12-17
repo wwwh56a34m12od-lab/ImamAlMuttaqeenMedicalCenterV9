@@ -37,6 +37,31 @@ if [[ "${V9_BACKUP_TEST_ONLY:-false}" == "true" ]]; then
   # no laboratory UI screen. Keep the incompatible LabScreen patch out.
   # The primary NavHost patch has removed destinations for that absent UI.
   NAV="$BASE/com/imam/muttaqeen/v9/core/navigation/NavHost.kt"
+  # The backup-only source intentionally excludes Phase B's LabManagementScreen.
+  # Strip only that destination from this isolated workspace; full builds keep it.
+  python3 - "$NAV" <<'PY'
+from pathlib import Path
+import sys
+p = Path(sys.argv[1])
+s = p.read_text(encoding="utf-8")
+imp = "import com.imam.muttaqeen.v9.feature.laboratory.LabManagementScreen\n"
+if imp in s:
+    s = s.replace(imp, "", 1)
+block = """        composable(
+            route = "laboratory?patientId={patientId}",
+            arguments = listOf(navArgument("patientId") { type = NavType.LongType; defaultValue = -1L }),
+        ) { entry ->
+            val patientId = entry.arguments?.getLong("patientId")?.takeIf { it > 0L }
+            LabManagementScreen(patientId = patientId, onBack = { navController.popBackStack() })
+        }
+"""
+if block in s:
+    s = s.replace(block, "", 1)
+elif "LabManagementScreen" in s:
+    raise SystemExit("BACKUP_TEST_LAB_ROUTE_SHAPE_UNEXPECTED")
+p.write_text(s, encoding="utf-8")
+print("BACKUP_TEST_LAB_UI_EXCLUDED_FROM_ISOLATED_SOURCE=PASS")
+PY
   if grep -Eq 'LabScreen|feature\\.laboratory|lab_order\\?patientId|composable\\("laboratory"\\)' "$NAV"; then
     echo "BACKUP_TEST_STALE_LAB_NAVIGATION_REFERENCE_REMAINS"
     exit 1
@@ -237,14 +262,15 @@ if 'code="CBC-MPV"' not in s:
 p.write_text(s, encoding="utf-8")
 print("LAB_CATALOG_CBC_CHEMISTRY_SEROLOGY_STOOL_URINE=PASS")
 PY
-# The immutable archive has laboratory entities, DAO and repository but no UI screen.
-# The available LabScreen patch calls repository APIs absent from that real DAO/repository,
-# so it is not copied or wired into navigation until those contracts are implemented and tested.
+# Full feature builds must wire the actual Phase B laboratory screen.
 NAV="$BASE/com/imam/muttaqeen/v9/core/navigation/NavHost.kt"
-if grep -Eq 'LabScreen|LabManagementScreen|feature\\.laboratory|lab_order\\?patientId|composable\\("laboratory"\\)' "$NAV"; then
-  echo "INCOMPATIBLE_LAB_UI_REFERENCE_REMAINS_IN_NAVIGATION"
-  exit 1
-fi
-echo "LAB_UI_NOT_PRESENT_IN_ARCHIVE_AND_NOT_INTEGRATED=PASS"
+LAB_SCREEN="$BASE/com/imam/muttaqeen/v9/feature/laboratory/LabManagementScreen.kt"
+DASH="$BASE/com/imam/muttaqeen/v9/feature/dashboard/DashboardScreen.kt"
+test -s "$LAB_SCREEN" || { echo "REAL_LAB_SCREEN_MISSING=$LAB_SCREEN"; exit 1; }
+grep -q 'import com.imam.muttaqeen.v9.feature.laboratory.LabManagementScreen' "$NAV"
+grep -q 'route = "laboratory?patientId={patientId}"' "$NAV"
+grep -q 'LabManagementScreen(patientId = patientId' "$NAV"
+grep -q 'MenuItem("المختبر"' "$DASH"
+echo "REAL_LAB_SCREEN_NAVIGATION_AND_DASHBOARD=PASS"
 
 echo "V9_FEATURE_INTEGRATION_SCRIPT=PASS"
