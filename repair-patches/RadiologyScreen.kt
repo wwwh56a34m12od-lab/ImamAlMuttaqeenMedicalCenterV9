@@ -144,7 +144,7 @@ fun RadiologyScreen(onBack: () -> Unit, initialPatientId: Long? = null) {
                         }
                     }
                 }.onSuccess { images = it; message = "تم التقاط الصورة وحفظها داخل التطبيق" }
-                    .onFailure { message = "تعذر حفظ صورة الكاميرا: " + (it.message ?: "خطأ غير معروف") }
+                    .onFailure { tempFile?.delete(); message = "تعذر حفظ صورة الكاميرا: " + (it.message ?: "خطأ غير معروف") }
                 busy = false
             }
         } else {
