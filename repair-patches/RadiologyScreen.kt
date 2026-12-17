@@ -1,5 +1,7 @@
 package com.imam.muttaqeen.v9.feature.radiology
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -17,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -32,11 +35,16 @@ import com.imam.muttaqeen.v9.core.designsystem.EmptyState
 import com.imam.muttaqeen.v9.core.designsystem.MedicalScaffold
 import com.imam.muttaqeen.v9.core.designsystem.SectionHeader
 import com.imam.muttaqeen.v9.data.local.entity.RadiologyReportEntity
+import com.imam.muttaqeen.v9.data.local.entity.RadiologyImageEntity
+import com.imam.muttaqeen.v9.core.printing.PrintHelper
+import java.io.File
+import java.util.UUID
 import kotlinx.coroutines.launch
 
-/** Offline radiology request and written-report workflow. Image capture/attachments remain a separate task. */
+/** Offline radiology workflow with private image attachments and A4 report printing. */
 @Composable
 fun RadiologyScreen(onBack: () -> Unit, initialPatientId: Long? = null) {
+    val context = LocalContext.current
     val repository = ServiceLocator.repositories.radiologyRepository
     val patientRepository = ServiceLocator.repositories.patientRepository
     val patients by patientRepository.observeAllPatients().collectAsState(initial = emptyList())
@@ -49,6 +57,7 @@ fun RadiologyScreen(onBack: () -> Unit, initialPatientId: Long? = null) {
     var orderNotes by remember { mutableStateOf("") }
     var selectedOrderId by remember { mutableStateOf<Long?>(null) }
     var report by remember { mutableStateOf<RadiologyReportEntity?>(null) }
+    var images by remember { mutableStateOf<List<RadiologyImageEntity>>(emptyList()) }
     var reportLoaded by remember { mutableStateOf(false) }
     var reportLoadFailed by remember { mutableStateOf(false) }
     var findings by remember { mutableStateOf("") }
@@ -85,6 +94,56 @@ fun RadiologyScreen(onBack: () -> Unit, initialPatientId: Long? = null) {
                     message = "تعذر تحميل تقرير هذا الطلب: ${it.message ?: "خطأ غير معروف"}"
                 }
             reportLoaded = true
+        }
+    }
+
+    LaunchedEffect(report?.id) {
+        val reportId = report?.id
+        images = if (reportId == null) emptyList() else runCatching {
+            repository.getImages(reportId)
+        }.getOrElse {
+            message = "تعذر تحميل صور التقرير: " + (it.message ?: "خطأ غير معروف")
+            emptyList()
+        }
+    }
+
+    val imagePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent(),
+    ) { selectedUri ->
+        val reportId = report?.id
+        if (selectedUri != null && reportId != null) {
+            scope.launch {
+                busy = true
+                runCatching {
+                    val directory = File(context.filesDir, "radiology").apply { mkdirs() }
+                    check(directory.isDirectory) { "تعذر إنشاء مجلد صور الأشعة" }
+                    val mime = context.contentResolver.getType(selectedUri)
+                    val extension = mime?.substringAfter('/')?.takeIf {
+                        it.matches(Regex("[A-Za-z0-9]+"))
+                    } ?: "img"
+                    val destination = File(directory, "report_" + reportId + "_" + UUID.randomUUID() + "." + extension)
+                    val input = context.contentResolver.openInputStream(selectedUri)
+                        ?: error("تعذر قراءة الصورة المحددة")
+                    input.use { source ->
+                        destination.outputStream().use { sink -> source.copyTo(sink) }
+                    }
+                    repository.addImage(
+                        RadiologyImageEntity(
+                            reportId = reportId,
+                            uri = android.net.Uri.fromFile(destination).toString(),
+                            filePath = destination.absolutePath,
+                            mimeType = mime,
+                        ),
+                    )
+                    repository.getImages(reportId)
+                }.onSuccess {
+                    images = it
+                    message = "تم إرفاق الصورة وحفظ نسخة داخل بيانات التطبيق"
+                }.onFailure {
+                    message = "تعذر إرفاق الصورة: " + (it.message ?: "خطأ غير معروف")
+                }
+                busy = false
+            }
         }
     }
 
@@ -201,6 +260,50 @@ fun RadiologyScreen(onBack: () -> Unit, initialPatientId: Long? = null) {
                             Text("الانطباع: ${report?.impression.orEmpty()}")
                             Text("الخلاصة: ${report?.conclusion.orEmpty()}")
                             Text("يوجد تقرير محفوظ لهذا الطلب.")
+                            SectionHeader("صور الأشعة المرفقة")
+                            if (images.isEmpty()) {
+                                Text("لا توجد صور مرفقة حتى الآن.")
+                            } else {
+                                images.forEachIndexed { index, image ->
+                                    Text("الصورة " + (index + 1) + ": " + (image.filePath?.substringAfterLast('/') ?: image.uri))
+                                }
+                            }
+                            Button(
+                                enabled = !busy,
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = { imagePicker.launch("image/*") },
+                            ) { Text("إرفاق صورة من الهاتف") }
+                            Button(
+                                enabled = !busy,
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = {
+                                    fun escapeHtml(value: String): String = value
+                                        .replace("&", "&amp;")
+                                        .replace("<", "&lt;")
+                                        .replace(">", "&gt;")
+                                    val body = buildString {
+                                        append("<h2>تقرير الأشعة والسونار</h2>")
+                                        append("<p><b>رقم الطلب:</b> " + escapeHtml(order.orderNumber) + "</p>")
+                                        append("<div class='section-title'>النتائج</div><p>" + escapeHtml(report?.findings.orEmpty()) + "</p>")
+                                        append("<div class='section-title'>الانطباع الطبي</div><p>" + escapeHtml(report?.impression.orEmpty()) + "</p>")
+                                        append("<div class='section-title'>الخلاصة</div><p>" + escapeHtml(report?.conclusion.orEmpty()) + "</p>")
+                                        if (images.isNotEmpty()) {
+                                            append("<div class='section-title'>الصور المرفقة</div>")
+                                            images.forEach { image ->
+                                                val imagePath = image.filePath
+                                                if (!imagePath.isNullOrBlank() && File(imagePath).isFile) {
+                                                    append("<div style='page-break-inside:avoid;margin:8px 0'><img src=\"file://" + escapeHtml(imagePath) + "\" style='max-width:100%;max-height:650px;object-fit:contain'/></div>")
+                                                }
+                                            }
+                                        }
+                                    }
+                                    PrintHelper.printHtml(
+                                        context,
+                                        "تقرير الأشعة " + order.orderNumber,
+                                        PrintHelper.letterheadHtml("", body),
+                                    )
+                                },
+                            ) { Text("طباعة التقرير والصور") }
                         }
                         else -> {
                             OutlinedTextField(
