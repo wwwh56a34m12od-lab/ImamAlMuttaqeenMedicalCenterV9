@@ -286,6 +286,14 @@ jobs:
           grep -q 'version = 1' "$PROJECT/app/src/main/java/com/imam/muttaqeen/v9/data/local/AppDatabase.kt"
           echo "PHASE_B_NO_SCHEMA_OR_DESTRUCTIVE_DELETE_ASSERTIONS=PASS"
 
+      - name: Apply and strictly verify laboratory result hardening after Phase B
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROJECT="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9"
+          bash ci-inputs/apply-lab-hardening.sh "$PROJECT"
+          echo "LAB_RESULT_HARDENING_AND_GREP_ASSERTIONS=PASS"
+
       - name: Export post-Phase-B JVM and instrumentation test sources
         if: success()
         shell: bash
@@ -472,9 +480,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$GITHUB_WORKSPACE/build-evidence"
-          gradle :app:dependencies --configuration testDebugUnitTestRuntimeClasspath --no-daemon --console=plain > "$GITHUB_WORKSPACE/build-evidence/testDebugUnitTestRuntimeClasspath.txt"
-          gradle :app:dependencies --configuration testDebugUnitTestCompileClasspath --no-daemon --console=plain > "$GITHUB_WORKSPACE/build-evidence/testDebugUnitTestCompileClasspath.txt"
-          grep -E 'junit:junit|kotlinx-coroutines-test|app.cash.turbine|androidx.room:room-testing' "$GITHUB_WORKSPACE/build-evidence/testDebugUnitTestRuntimeClasspath.txt" || true
+          gradle :app:dependencies --configuration debugUnitTestRuntimeClasspath --no-daemon --console=plain > "$GITHUB_WORKSPACE/build-evidence/debugUnitTestRuntimeClasspath.txt"
+          gradle :app:dependencies --configuration debugUnitTestCompileClasspath --no-daemon --console=plain > "$GITHUB_WORKSPACE/build-evidence/debugUnitTestCompileClasspath.txt"
+          grep -E 'junit:junit|kotlinx-coroutines-test|app.cash.turbine|androidx.room:room-testing' "$GITHUB_WORKSPACE/build-evidence/debugUnitTestRuntimeClasspath.txt" || true
           echo "ACTUAL_JVM_TEST_DEPENDENCY_RESOLUTION_CAPTURED=PASS"
 
       - name: Cache Android and Gradle dependencies
