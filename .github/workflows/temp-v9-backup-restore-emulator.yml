@@ -104,6 +104,14 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
+      - name: Install Linux shared libraries required by Android emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libpulse0
+          echo "LIBPULSE_PACKAGE_INSTALLED=$(dpkg-query -W -f='${Status}' libpulse0)"
+
       - name: Ensure Android emulator binary is installed and on PATH
         shell: bash
         run: |
