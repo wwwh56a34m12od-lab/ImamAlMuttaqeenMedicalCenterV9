@@ -123,7 +123,7 @@ jobs:
           arch: x86_64
           profile: pixel_2
           disable-animations: true
-          disable-linux-hw-accel: true
+          disable-linux-hw-accel: false
           cores: 2
           ram-size: 2048M
           heap-size: 512M
@@ -140,8 +140,9 @@ jobs:
           if command -v adb >/dev/null 2>&1; then
             adb start-server
             adb devices -l
-            adb -s emulator-5554 get-state
-            adb -s emulator-5554 logcat -b all -d -v time 2>&1 | tail -n 500
+            timeout 20s adb -s emulator-5554 get-state || echo "EMULATOR_STATE_UNAVAILABLE_OR_ADB_TIMEOUT"
+            timeout 30s adb -s emulator-5554 logcat -b all -d -v time 2>&1 | tail -n 500
+            echo "EMULATOR_DIAGNOSTICS_FINISHED"
           else
             echo "ANDROID_SDK_NOT_INITIALIZED; emulator setup was not reached."
           fi
