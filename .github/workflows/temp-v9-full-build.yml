@@ -352,6 +352,24 @@ jobs:
           ! grep -q 'ModulePlaceholder("وحدة المختبر")' "$PROJECT/app/src/main/java/com/imam/muttaqeen/v9/core/navigation/NavHost.kt"
           echo "FEATURE_SCREEN_INTEGRATION_ASSERTIONS=PASS"
 
+      - name: Integrate permission-bound laboratory result entry and review
+        if: github.ref_name == 'temp/v9-feature-integration-2026-12-16'
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROJECT="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9"
+          bash ci-inputs/apply-lab-management-workflow.sh "$PROJECT"
+          SCREEN="$PROJECT/app/src/main/java/com/imam/muttaqeen/v9/feature/laboratory/LabManagementScreen.kt"
+          grep -q "repository.recordResult(result" "$SCREEN"
+          grep -q "repository.markResultReviewed(result.id, reviewer)" "$SCREEN"
+          grep -q "SessionManager(ServiceLocator.app)" "$SCREEN"
+          grep -q 'users.hasPermission(reviewer, "lab.review")' "$SCREEN"
+          grep -q "orderItemId=selected.item.id" "$SCREEN"
+          grep -q "LabResultRules.requireNoPriorResult" "$PROJECT/app/src/main/java/com/imam/muttaqeen/v9/data/local/dao/LabDao.kt"
+          grep -q "LabResultRules.requireValidValue" "$PROJECT/app/src/main/java/com/imam/muttaqeen/v9/data/repository/LabRepository.kt"
+          grep -q "version = 1" "$PROJECT/app/src/main/java/com/imam/muttaqeen/v9/data/local/AppDatabase.kt"
+          echo "LAB_MANAGEMENT_SCREEN_PERMISSION_AND_SCHEMA_ASSERTIONS=PASS"
+
       - name: Configure secure radiology camera FileProvider
         if: github.ref_name == 'temp/v9-feature-integration-2026-12-16'
         shell: bash
