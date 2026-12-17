@@ -38,6 +38,7 @@ import com.imam.muttaqeen.v9.feature.employees.EmployeeScreen
 import com.imam.muttaqeen.v9.feature.accounting.AccountingScreen
 import com.imam.muttaqeen.v9.feature.users.UserManagementScreen
 import com.imam.muttaqeen.v9.feature.settings.SettingsScreen
+import com.imam.muttaqeen.v9.feature.laboratory.LabManagementScreen
 import kotlinx.coroutines.launch
 
 @Composable
@@ -202,6 +203,13 @@ fun AppNavHost(navController: NavHostController) {
 
         composable("radiology") {
             RadiologyScreen(onBack = { navController.popBackStack() })
+        }
+        composable(
+            route = "laboratory?patientId={patientId}",
+            arguments = listOf(navArgument("patientId") { type = NavType.LongType; defaultValue = -1L }),
+        ) { entry ->
+            val patientId = entry.arguments?.getLong("patientId")?.takeIf { it > 0L }
+            LabManagementScreen(patientId = patientId, onBack = { navController.popBackStack() })
         }
         composable("pharmacy") { PharmacyScreen(onBack = { navController.popBackStack() }) }
         composable("inventory") { InventoryScreen(onBack = { navController.popBackStack() }) }
