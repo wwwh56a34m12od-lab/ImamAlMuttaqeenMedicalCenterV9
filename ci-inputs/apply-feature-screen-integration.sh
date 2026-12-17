@@ -44,6 +44,7 @@ copy_test() {
   echo "BACKUP_TEST_OVERLAY=$dest"
 }
 copy_test BackupArchiveManagerTest.kt
+copy_test BackupArchiveManagerIntegrationTest.kt
 LAB_REPO="$BASE/com/imam/muttaqeen/v9/data/repository/LabRepository.kt"
 python3 - "$LAB_REPO" <<'PY'
 from pathlib import Path
