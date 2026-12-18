@@ -9,6 +9,14 @@ android {
     namespace = "com.imam.muttaqeen.v9"
     compileSdk = 35
 
+    // Room MigrationTestHelper loads schemas from androidTest APK assets.
+    // Keep the canonical schema directory as the androidTest assets root.
+    sourceSets {
+        getByName("androidTest") {
+            assets.srcDir("$projectDir/schemas")
+        }
+    }
+
     defaultConfig {
         applicationId = "com.imam.muttaqeen.v9"
         minSdk = 24

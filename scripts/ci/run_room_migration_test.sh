@@ -34,6 +34,14 @@ else
   GRADLE=gradle
 fi
 
+# Build the androidTest merged assets and prove the immutable V1 schema is packaged.
+"$GRADLE" :app:mergeDebugAndroidTestAssets --no-daemon --stacktrace
+SCHEMA_RELATIVE="com.imam.muttaqeen.v9.data.local.AppDatabase/1.json"
+MERGED_SCHEMA="$(find app/build/intermediates/merged_assets -type f -path "*/$SCHEMA_RELATIVE" -print -quit)"
+test -n "$MERGED_SCHEMA" || { echo "ANDROID_TEST_SCHEMA_ASSET_MISSING=$SCHEMA_RELATIVE"; exit 61; }
+cmp "app/schemas/$SCHEMA_RELATIVE" "$MERGED_SCHEMA"
+echo "ANDROID_TEST_SCHEMA_ASSET=PASS:$MERGED_SCHEMA"
+
 echo "ANDROID_TEST_WORKDIR=$PWD"
 echo "ANDROID_TEST_GRADLE=$GRADLE"
 adb devices -l > "$DIAG_DIR/adb-devices-before-test.txt"
