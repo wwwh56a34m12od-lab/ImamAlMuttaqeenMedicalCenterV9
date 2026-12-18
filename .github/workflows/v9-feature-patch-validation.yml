@@ -41,6 +41,48 @@ jobs:
           print("RUN176_ARCHIVE_SHA1="+sha1)
           print("RUN176_ARCHIVE_SHA256="+hashlib.sha256(b).hexdigest())
           PY
+      - name: Normalize extracted English office resource before AAPT
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROJECT="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9"
+          python3 - <<'PY'
+          import hashlib, pathlib, re, xml.etree.ElementTree as ET
+          project = pathlib.Path("source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9")
+          resource = project / "app/src/main/res/values-en/strings.xml"
+          if not resource.is_file():
+              raise SystemExit("EXPECTED_GRADLE_RESOURCE_MISSING=" + str(resource))
+          before = resource.read_bytes()
+          text = before.decode("utf-8-sig")
+          pattern = re.compile(r'(<string\\b(?=[^>]*\\bname=["\\']health_office_sanaa["\\'])[^>]*>)(.*?)(</string\\s*>)', re.DOTALL)
+          updated, count = pattern.subn(lambda m: m.group(1) + "Sanaa Health Office" + m.group(3), text)
+          if count != 1:
+              raise SystemExit("EXPECTED_EXACTLY_ONE_ENGLISH_OFFICE_RESOURCE; found=" + str(count))
+          resource.write_text(updated, encoding="utf-8")
+          ET.parse(resource)
+          malformed = re.compile(r'\\\\u(?![0-9a-fA-F]{4})')
+          offenders = []
+          for p in sorted((project / "app/src/main/res").glob("values*/strings.xml")):
+              content = p.read_text(encoding="utf-8")
+              for line_no, line in enumerate(content.splitlines(), 1):
+                  if malformed.search(line):
+                      offenders.append(f"{p}:{line_no}:{line}")
+              ET.parse(p)
+          if offenders:
+              raise SystemExit("MALFORMED_UNICODE_ESCAPES:\\n" + "\\n".join(offenders))
+          final = resource.read_bytes()
+          print("PROJECT_ROOT=" + str(project.resolve()))
+          print("FINAL_AAPT_INPUT=" + str(resource.resolve()))
+          print("HEALTH_OFFICE_REPLACEMENTS=" + str(count))
+          print("FINAL_RESOURCE_SHA256=" + hashlib.sha256(final).hexdigest())
+          print("FINAL_RESOURCE_CONTENT_BEGIN")
+          for n, line in enumerate(updated.splitlines(), 1):
+              if n <= 12 or "health_office_sanaa" in line:
+                  print(f"{n}: {line!r}")
+          print("FINAL_RESOURCE_CONTENT_END")
+          print("ALL_VALUES_STRINGS_XML_PARSE=PASS")
+          print("MALFORMED_UNICODE_ESCAPE_SCAN=PASS")
+          PY
       - name: Overlay only reviewed dictionary and department patches
         shell: bash
         run: |
