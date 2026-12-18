@@ -84,6 +84,18 @@ jobs:
           print("ALL_VALUES_STRINGS_XML_PARSE=PASS")
           print("MALFORMED_UNICODE_ESCAPE_SCAN=PASS")
           PY
+      - name: Install canonical application, activity, and visit repository sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          P="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9"
+          install -D v9-source/app/src/main/java/com/imam/muttaqeen/v9/ImamMedicalApp.kt "$P/app/src/main/java/com/imam/muttaqeen/v9/ImamMedicalApp.kt"
+          install -D v9-source/app/src/main/java/com/imam/muttaqeen/v9/MainActivity.kt "$P/app/src/main/java/com/imam/muttaqeen/v9/MainActivity.kt"
+          install -D v9-source/app/src/main/java/com/imam/muttaqeen/v9/data/repository/VisitRepository.kt "$P/app/src/main/java/com/imam/muttaqeen/v9/data/repository/VisitRepository.kt"
+          echo "CANONICAL_SOURCE_FILES_INSTALLED=3"
+          ! grep -R -E 'rememberNavigator|hiltNavHost|ComposableNavigator' "$P/app/src/main/java/com/imam/muttaqeen/v9/MainActivity.kt"
+          grep -q 'data.local.AppDatabase' "$P/app/src/main/java/com/imam/muttaqeen/v9/ImamMedicalApp.kt"
+          grep -q 'countVisitsBetween(from: Long, to: Long)' "$P/app/src/main/java/com/imam/muttaqeen/v9/data/repository/VisitRepository.kt"
       - name: Overlay only reviewed dictionary and department patches
         shell: bash
         run: |
