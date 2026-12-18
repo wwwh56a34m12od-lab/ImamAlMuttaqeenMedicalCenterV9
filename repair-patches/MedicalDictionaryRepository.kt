@@ -29,11 +29,24 @@ class MedicalDictionaryRepository(private val dao: MedicalDictionaryDao) {
     }
 
     suspend fun addTerm(termAr: String, termEn: String, abbreviation: String?, categoryId: Long?, sourceId: Long?, synonyms: List<String> = emptyList()): Long {
-        val termId = dao.insertTerm(MedicalTermEntity(
+        val candidate = MedicalTermEntity(
             termAr = termAr.trim(), termEn = termEn.trim(),
             abbreviation = abbreviation?.trim()?.takeIf { it.isNotEmpty() },
             categoryId = categoryId, sourceId = sourceId, isApproved = false
-        ))
+        )
+        val existing = dao.findTermByFullIdentity(
+            candidate.termAr, candidate.termEn, candidate.abbreviation,
+            candidate.categoryId, candidate.sourceId, candidate.isApproved,
+            candidate.dictionaryVersion
+        )
+        val termId = existing?.id ?: run {
+            val inserted = dao.insertTermIgnore(candidate)
+            if (inserted != -1L) inserted else dao.findTermByFullIdentity(
+                candidate.termAr, candidate.termEn, candidate.abbreviation,
+                candidate.categoryId, candidate.sourceId, candidate.isApproved,
+                candidate.dictionaryVersion
+            )?.id ?: error("Dictionary term insert conflict could not be resolved")
+        }
         synonyms.filter { it.isNotBlank() }.forEach {
             dao.insertSynonym(MedicalTermSynonymEntity(termId = termId, language = "ar", synonym = it.trim()))
         }
