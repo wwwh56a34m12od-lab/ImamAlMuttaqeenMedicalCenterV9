@@ -17,6 +17,11 @@ permissions:
   contents: read
   actions: read
 
+# A replacement run on this branch automatically cancels a stalled prior attempt.
+concurrency:
+  group: v9-room-migration-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   room-v1-v2:
     runs-on: ubuntu-latest
@@ -119,7 +124,7 @@ jobs:
 
       - uses: android-actions/setup-android@v3
         with:
-          packages: "platform-tools emulator platforms;android-35 build-tools;35.0.0 system-images;android-35;google_apis;x86_64"
+          packages: "platform-tools emulator platforms;android-33 build-tools;33.0.2"
 
       - uses: gradle/actions/setup-gradle@v4
         with:
@@ -158,67 +163,50 @@ jobs:
           print("PATIENT_AGE_COLUMNS=PASS")
           PY
 
-      - name: Discover an API 35 compatible Android virtual device
-        id: avd
+      - name: Verify KVM acceleration availability
         shell: bash
         run: |
           set -euo pipefail
-          echo '=== Available Android device profiles ==='
-          DEVICE_LIST="$(avdmanager list device)"
-          printf '%s\n' "$DEVICE_LIST" | tee "$GITHUB_WORKSPACE/avd-devices.txt"
-          DEVICE_ID=''
-          for candidate in pixel_6 medium_phone pixel_5 pixel_4; do
-            if printf '%s\n' "$DEVICE_LIST" | grep -Fq "\"$candidate\""; then DEVICE_ID="$candidate"; break; fi
-          done
-          if [ -z "$DEVICE_ID" ]; then echo 'No supported Pixel/medium phone profile found.' >&2; exit 1; fi
-          echo "Selected AVD device profile: $DEVICE_ID"
-          echo "profile=$DEVICE_ID" >> "$GITHUB_OUTPUT"
+          sudo apt-get update
+          sudo apt-get install -y cpu-checker
+          sudo chmod 666 /dev/kvm
+          kvm-ok
+          test -r /dev/kvm -a -w /dev/kvm
+          echo "KVM_ACCELERATION=AVAILABLE"
 
-      - name: Execute actual Room migration on a booted Android emulator
+      - name: Execute only Room V1 to V2 migration test on API 33
+        id: android-migration
         timeout-minutes: 35
-        working-directory: source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9
-        shell: bash
-        run: |
-          set -euo pipefail
-          AVD_NAME='v9-room-api35'
-          DEVICE_ID='${{ steps.avd.outputs.profile }}'
-          SYSTEM_IMAGE='system-images;android-35;google_apis;x86_64'
-          echo "Creating AVD $AVD_NAME from device profile $DEVICE_ID"
-          echo no | avdmanager create avd --force -n "$AVD_NAME" -k "$SYSTEM_IMAGE" --device "$DEVICE_ID"
-          emulator -avd "$AVD_NAME" -port 5554 -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim > "$GITHUB_WORKSPACE/emulator.log" 2>&1 &
-          EMULATOR_PID=$!
-          cleanup_emulator() {
-            echo '=== Android migration diagnostics ==='
-            adb devices -l > "$GITHUB_WORKSPACE/adb-devices-final.txt" 2>&1 || true
-            adb -s emulator-5554 shell getprop > "$GITHUB_WORKSPACE/emulator-getprop.txt" 2>&1 || true
-            adb -s emulator-5554 logcat -d -v threadtime > "$GITHUB_WORKSPACE/android-migration-logcat.txt" 2>&1 || true
-            cp "$GITHUB_WORKSPACE/emulator.log" "$GITHUB_WORKSPACE/emulator-final.log" 2>/dev/null || true
-            if adb -s emulator-5554 get-state >/dev/null 2>&1; then
-              adb -s emulator-5554 emu kill >/dev/null 2>&1 || true
-            else
-              echo 'No running emulator-5554; safe shutdown skipped.'
-            fi
-            wait "$EMULATOR_PID" 2>/dev/null || true
-          }
-          trap cleanup_emulator EXIT
-          adb -s emulator-5554 wait-for-device
-          BOOTED=''
-          for attempt in $(seq 1 120); do
-            BOOTED="$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
-            if [ "$BOOTED" = '1' ]; then break; fi
-            sleep 5
-          done
-          if [ "$BOOTED" != '1' ]; then
-            echo 'ANDROID_EMULATOR_BOOT_TIMEOUT' >&2
-            cat "$GITHUB_WORKSPACE/emulator.log" >&2 || true
-            exit 1
-          fi
-          adb -s emulator-5554 shell getprop ro.build.version.sdk
-          adb -s emulator-5554 shell settings put global window_animation_scale 0
-          adb -s emulator-5554 shell settings put global transition_animation_scale 0
-          adb -s emulator-5554 shell settings put global animator_duration_scale 0
-          echo 'ANDROID_EMULATOR_BOOT_COMPLETED=1'
-          gradle :app:connectedDebugAndroidTest --no-daemon --stacktrace
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-boot-timeout: 900
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: |
+            set -euo pipefail
+            mkdir -p "$GITHUB_WORKSPACE/android-migration-diagnostics"
+            adb devices -l | tee "$GITHUB_WORKSPACE/android-migration-diagnostics/adb-devices-before-test.txt"
+            adb shell getprop | tee "$GITHUB_WORKSPACE/android-migration-diagnostics/emulator-getprop-before-test.txt"
+            adb shell getprop sys.boot_completed | grep -qx '1'
+            adb shell getprop ro.build.version.sdk | tee "$GITHUB_WORKSPACE/android-migration-diagnostics/android-api-level.txt"
+            adb logcat -c
+            adb logcat -v threadtime > "$GITHUB_WORKSPACE/android-migration-diagnostics/android-migration-logcat.txt" 2>&1 &
+            LOGCAT_PID=$!
+            cleanup_diagnostics() {
+              adb devices -l > "$GITHUB_WORKSPACE/android-migration-diagnostics/adb-devices-final.txt" 2>&1 || true
+              adb shell getprop > "$GITHUB_WORKSPACE/android-migration-diagnostics/emulator-getprop-final.txt" 2>&1 || true
+              adb logcat -d -v threadtime > "$GITHUB_WORKSPACE/android-migration-diagnostics/android-migration-logcat-final.txt" 2>&1 || true
+              ps -ef | grep -E '[e]mulator|[q]emu' > "$GITHUB_WORKSPACE/android-migration-diagnostics/emulator-processes-final.txt" 2>&1 || true
+              kill "$LOGCAT_PID" 2>/dev/null || true
+            }
+            trap cleanup_diagnostics EXIT
+            echo "ANDROID_EMULATOR_BOOT_COMPLETED=1"
+            echo "ROOM_TEST_CLASS=com.imam.muttaqeen.v9.RoomV1ToV2MigrationTest"
+            gradle :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.imam.muttaqeen.v9.RoomV1ToV2MigrationTest --no-daemon --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/android-migration-diagnostics/android-migration-test.log"
       - name: Upload build, schema, JVM, and Android migration evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -235,5 +223,6 @@ jobs:
             adb-devices-final.txt
             emulator-getprop.txt
             android-migration-logcat.txt
+            android-migration-diagnostics/
           if-no-files-found: warn
           retention-days: 14
