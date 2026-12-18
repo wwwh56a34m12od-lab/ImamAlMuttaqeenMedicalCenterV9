@@ -34,19 +34,8 @@ class MedicalDictionaryRepository(private val dao: MedicalDictionaryDao) {
             abbreviation = abbreviation?.trim()?.takeIf { it.isNotEmpty() },
             categoryId = categoryId, sourceId = sourceId, isApproved = false
         )
-        val existing = dao.findTermByFullIdentity(
-            candidate.termAr, candidate.termEn, candidate.abbreviation,
-            candidate.categoryId, candidate.sourceId, candidate.isApproved,
-            candidate.dictionaryVersion
-        )
-        val termId = existing?.id ?: run {
-            val inserted = dao.insertTermIgnore(candidate)
-            if (inserted != -1L) inserted else dao.findTermByFullIdentity(
-                candidate.termAr, candidate.termEn, candidate.abbreviation,
-                candidate.categoryId, candidate.sourceId, candidate.isApproved,
-                candidate.dictionaryVersion
-            )?.id ?: error("Dictionary term insert conflict could not be resolved")
-        }
+        val termId = dao.insertTermIfMissing(candidate)
+        if (termId < 0L) error("Dictionary term insert conflict could not be resolved")
         synonyms.filter { it.isNotBlank() }.forEach {
             dao.insertSynonym(MedicalTermSynonymEntity(termId = termId, language = "ar", synonym = it.trim()))
         }
