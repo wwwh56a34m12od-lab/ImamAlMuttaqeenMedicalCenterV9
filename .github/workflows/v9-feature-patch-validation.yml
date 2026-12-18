@@ -10,6 +10,7 @@ on:
       - "repair-patches/DepartmentDao.kt"
       - "repair-patches/DepartmentRepository.kt"
       - "repair-patches/RoomKspCorrections.py"
+      - "v9-source/**"
       - ".github/workflows/v9-feature-patch-validation.yml"
 
 permissions:
@@ -92,7 +93,12 @@ jobs:
           install -D v9-source/app/src/main/java/com/imam/muttaqeen/v9/ImamMedicalApp.kt "$P/app/src/main/java/com/imam/muttaqeen/v9/ImamMedicalApp.kt"
           install -D v9-source/app/src/main/java/com/imam/muttaqeen/v9/MainActivity.kt "$P/app/src/main/java/com/imam/muttaqeen/v9/MainActivity.kt"
           install -D v9-source/app/src/main/java/com/imam/muttaqeen/v9/data/repository/VisitRepository.kt "$P/app/src/main/java/com/imam/muttaqeen/v9/data/repository/VisitRepository.kt"
-          echo "CANONICAL_SOURCE_FILES_INSTALLED=3"
+          install -D v9-source/app/src/main/java/com/imam/muttaqeen/v9/core/navigation/NavHost.kt "$P/app/src/main/java/com/imam/muttaqeen/v9/core/navigation/NavHost.kt"
+          install -D v9-source/app/src/main/java/com/imam/muttaqeen/v9/feature/diagnosis/DiagnosisScreen.kt "$P/app/src/main/java/com/imam/muttaqeen/v9/feature/diagnosis/DiagnosisScreen.kt"
+          echo "CANONICAL_SOURCE_FILES_INSTALLED=5"
+          ! grep -R -E 'hiltNavHost|ComposableNavigator|rememberNavigator|androidx.hilt' "$P/app/src/main/java/com/imam/muttaqeen/v9/core/navigation/NavHost.kt"
+          grep -q 'fun AppNavHost()' "$P/app/src/main/java/com/imam/muttaqeen/v9/core/navigation/NavHost.kt"
+          grep -q 'import androidx.compose.foundation.layout.Row' "$P/app/src/main/java/com/imam/muttaqeen/v9/feature/diagnosis/DiagnosisScreen.kt"
           ! grep -R -E 'rememberNavigator|hiltNavHost|ComposableNavigator' "$P/app/src/main/java/com/imam/muttaqeen/v9/MainActivity.kt"
           grep -q 'data.local.AppDatabase' "$P/app/src/main/java/com/imam/muttaqeen/v9/ImamMedicalApp.kt"
           grep -q 'countVisitsBetween(from: Long, to: Long)' "$P/app/src/main/java/com/imam/muttaqeen/v9/data/repository/VisitRepository.kt"
