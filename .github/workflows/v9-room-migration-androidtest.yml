@@ -20,7 +20,7 @@ permissions:
 jobs:
   room-v1-v2:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
@@ -175,6 +175,7 @@ jobs:
           echo "profile=$DEVICE_ID" >> "$GITHUB_OUTPUT"
 
       - name: Execute actual Room migration on a booted Android emulator
+        timeout-minutes: 35
         working-directory: source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9
         shell: bash
         run: |
@@ -187,6 +188,11 @@ jobs:
           emulator -avd "$AVD_NAME" -port 5554 -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim > "$GITHUB_WORKSPACE/emulator.log" 2>&1 &
           EMULATOR_PID=$!
           cleanup_emulator() {
+            echo '=== Android migration diagnostics ==='
+            adb devices -l > "$GITHUB_WORKSPACE/adb-devices-final.txt" 2>&1 || true
+            adb -s emulator-5554 shell getprop > "$GITHUB_WORKSPACE/emulator-getprop.txt" 2>&1 || true
+            adb -s emulator-5554 logcat -d -v threadtime > "$GITHUB_WORKSPACE/android-migration-logcat.txt" 2>&1 || true
+            cp "$GITHUB_WORKSPACE/emulator.log" "$GITHUB_WORKSPACE/emulator-final.log" 2>/dev/null || true
             if adb -s emulator-5554 get-state >/dev/null 2>&1; then
               adb -s emulator-5554 emu kill >/dev/null 2>&1 || true
             else
@@ -225,5 +231,9 @@ jobs:
             source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/build/test-results/
             source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/build/outputs/apk/debug/
             source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/build/outputs/androidTest-results/
+            emulator-final.log
+            adb-devices-final.txt
+            emulator-getprop.txt
+            android-migration-logcat.txt
           if-no-files-found: warn
           retention-days: 14
