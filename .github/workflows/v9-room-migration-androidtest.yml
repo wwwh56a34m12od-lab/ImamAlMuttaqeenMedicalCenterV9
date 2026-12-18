@@ -186,27 +186,22 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          # The action executes script lines via /usr/bin/sh -c individually.
+          # Keep the whole test-and-capture sequence in one explicit bash process.
           script: |
-            set -euo pipefail
-            mkdir -p "$GITHUB_WORKSPACE/android-migration-diagnostics"
-            adb devices -l | tee "$GITHUB_WORKSPACE/android-migration-diagnostics/adb-devices-before-test.txt"
-            adb shell getprop | tee "$GITHUB_WORKSPACE/android-migration-diagnostics/emulator-getprop-before-test.txt"
-            adb shell getprop sys.boot_completed | grep -qx '1'
-            adb shell getprop ro.build.version.sdk | tee "$GITHUB_WORKSPACE/android-migration-diagnostics/android-api-level.txt"
-            adb logcat -c
-            adb logcat -v threadtime > "$GITHUB_WORKSPACE/android-migration-diagnostics/android-migration-logcat.txt" 2>&1 &
-            LOGCAT_PID=$!
-            cleanup_diagnostics() {
-              adb devices -l > "$GITHUB_WORKSPACE/android-migration-diagnostics/adb-devices-final.txt" 2>&1 || true
-              adb shell getprop > "$GITHUB_WORKSPACE/android-migration-diagnostics/emulator-getprop-final.txt" 2>&1 || true
-              adb logcat -d -v threadtime > "$GITHUB_WORKSPACE/android-migration-diagnostics/android-migration-logcat-final.txt" 2>&1 || true
-              ps -ef | grep -E '[e]mulator|[q]emu' > "$GITHUB_WORKSPACE/android-migration-diagnostics/emulator-processes-final.txt" 2>&1 || true
-              kill "$LOGCAT_PID" 2>/dev/null || true
-            }
-            trap cleanup_diagnostics EXIT
-            echo "ANDROID_EMULATOR_BOOT_COMPLETED=1"
-            echo "ROOM_TEST_CLASS=com.imam.muttaqeen.v9.RoomV1ToV2MigrationTest"
-            gradle :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.imam.muttaqeen.v9.RoomV1ToV2MigrationTest --no-daemon --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/android-migration-diagnostics/android-migration-test.log"
+            bash -c 'set -o pipefail; D="$GITHUB_WORKSPACE/android-migration-diagnostics"; mkdir -p "$D"; adb devices -l > "$D/adb-devices-before-test.txt"; adb shell getprop > "$D/emulator-getprop-before-test.txt"; adb shell getprop sys.boot_completed | grep -qx 1 || exit 31; adb shell getprop ro.build.version.sdk > "$D/android-api-level.txt"; echo ANDROID_EMULATOR_BOOT_COMPLETED=1; echo ROOM_TEST_CLASS=com.imam.muttaqeen.v9.RoomV1ToV2MigrationTest; TEST_STATUS=0; gradle :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.imam.muttaqeen.v9.RoomV1ToV2MigrationTest --no-daemon --stacktrace 2>&1 | tee "$D/android-migration-test.log" || TEST_STATUS=$?; adb logcat -d -v threadtime > "$D/android-migration-logcat.txt" 2>&1 || true; adb devices -l > "$D/adb-devices-final.txt" 2>&1 || true; adb shell getprop > "$D/emulator-getprop-final.txt" 2>&1 || true; exit "$TEST_STATUS"'
+      - name: Collect Android migration diagnostics
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          D="$GITHUB_WORKSPACE/android-migration-diagnostics"
+          mkdir -p "$D"
+          ROOT="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/build"
+          cp -a "$ROOT/reports" "$D/gradle-reports" 2>/dev/null || true
+          cp -a "$ROOT/test-results" "$D/gradle-test-results" 2>/dev/null || true
+          cp -a "$ROOT/outputs/androidTest-results" "$D/androidTest-results" 2>/dev/null || true
+          find "$D" -maxdepth 4 -type f -print
       - name: Upload build, schema, JVM, and Android migration evidence
         if: always()
         uses: actions/upload-artifact@v4
