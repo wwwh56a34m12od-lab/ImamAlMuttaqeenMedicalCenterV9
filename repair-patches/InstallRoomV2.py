@@ -12,11 +12,13 @@ for p in (patient,database,container):
     if not p.is_file(): raise SystemExit("REQUIRED_SOURCE_MISSING="+str(p))
 
 s=patient.read_text(encoding="utf-8")
+if "import androidx.room.ColumnInfo" not in s:
+    s=s.replace("import androidx.room.Entity\\n", "import androidx.room.ColumnInfo\\nimport androidx.room.Entity\\n", 1)
 if "val ageYears: Int" not in s:
     needle="    val updatedAt: Long = System.currentTimeMillis(),\n)"
     if s.count(needle)!=1: raise SystemExit("PATIENT_ENTITY_ANCHOR_MISMATCH")
     s=s.replace(needle,"    val updatedAt: Long = System.currentTimeMillis(),\n    val ageYears: Int = 0,\n    val ageMonths: Int = 0,\n    val ageDays: Int = 0,\n)",1)
-if not all(x in s for x in ("val ageYears: Int = 0","val ageMonths: Int = 0","val ageDays: Int = 0","val dateOfBirth: Long?")):
+if not all(x in s for x in ("@ColumnInfo(defaultValue = \\"0\\") val ageYears: Int = 0","@ColumnInfo(defaultValue = \\"0\\") val ageMonths: Int = 0","@ColumnInfo(defaultValue = \\"0\\") val ageDays: Int = 0","val dateOfBirth: Long?")):
     raise SystemExit("PATIENT_V2_FIELDS_INVALID")
 patient.write_text(s,encoding="utf-8")
 
