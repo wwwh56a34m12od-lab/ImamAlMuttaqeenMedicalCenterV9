@@ -9,6 +9,7 @@ on:
       - "repair-patches/MedicalDictionaryDao.kt"
       - "repair-patches/DepartmentDao.kt"
       - "repair-patches/DepartmentRepository.kt"
+      - "repair-patches/RoomKspCorrections.py"
       - ".github/workflows/v9-feature-patch-validation.yml"
 
 permissions:
@@ -100,6 +101,7 @@ jobs:
           grep -q 'DEPT_ID_DERM_URO' "$P/app/src/main/java/com/imam/muttaqeen/v9/data/repository/DepartmentRepository.kt"
           grep -q 'DEPT_LAB_RAD' "$P/app/src/main/java/com/imam/muttaqeen/v9/data/repository/DepartmentRepository.kt"
           grep -q 'DEPT_SYM_DX_RX' "$P/app/src/main/java/com/imam/muttaqeen/v9/data/repository/DepartmentRepository.kt"
+          python3 repair-patches/RoomKspCorrections.py "$P"
           echo "PATCH_ASSERTIONS=PASS"
       - uses: actions/setup-java@v4
         with:
