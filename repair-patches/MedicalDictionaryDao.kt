@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import com.imam.muttaqeen.v9.data.local.entity.DiagnosisEntryEntity
 import com.imam.muttaqeen.v9.data.local.entity.MedicalDictionarySourceEntity
 import com.imam.muttaqeen.v9.data.local.entity.MedicalTermCategoryEntity
@@ -34,6 +35,23 @@ interface MedicalDictionaryDao {
         categoryId: Long?, sourceId: Long?, isApproved: Boolean,
         dictionaryVersion: String?
     ): MedicalTermEntity?
+
+    /** Serialized null-safe insert; never replaces a term or cascaded child rows. */
+    @Transaction
+    suspend fun insertTermIfMissing(term: MedicalTermEntity): Long {
+        val normalizedAbbreviation = term.abbreviation?.trim()?.takeIf { it.isNotEmpty() }
+        val existing = findTermByFullIdentity(
+            term.termAr.trim(), term.termEn.trim(), normalizedAbbreviation,
+            term.categoryId, term.sourceId, term.isApproved, term.dictionaryVersion
+        )
+        if (existing != null) return existing.id
+        val inserted = insertTermIgnore(term)
+        if (inserted != -1L) return inserted
+        return findTermByFullIdentity(
+            term.termAr.trim(), term.termEn.trim(), normalizedAbbreviation,
+            term.categoryId, term.sourceId, term.isApproved, term.dictionaryVersion
+        )?.id ?: -1L
+    }
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertTranslation(translation: MedicalTermTranslationEntity): Long
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertSynonym(synonym: MedicalTermSynonymEntity): Long
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertCategory(category: MedicalTermCategoryEntity): Long
