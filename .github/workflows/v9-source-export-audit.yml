@@ -1,0 +1,64 @@
+name: V9 read-only source archive export audit
+
+on:
+  push:
+    branches:
+      - feature/v9-post-field-test-2026-12-19
+    paths:
+      - ".github/workflows/v9-source-export-audit.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout target feature branch only
+        uses: actions/checkout@v4
+        with:
+          ref: feature/v9-post-field-test-2026-12-19
+          persist-credentials: false
+      - name: Verify and extract exact Run 176 source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, pathlib, zipfile, subprocess
+          archive = pathlib.Path("ImamAlMuttaqeenMedicalCenterV9_FULL.zip.zip")
+          raw = archive.read_bytes()
+          expected_blob = "7f662923592cf30fffbd3a233cee5d85b426dfe4"
+          actual_blob = hashlib.sha1(b"blob " + str(len(raw)).encode() + bytes([0]) + raw).hexdigest()
+          if actual_blob != expected_blob:
+              raise SystemExit(f"ARCHIVE_BLOB_MISMATCH expected={expected_blob} actual={actual_blob}")
+          head = subprocess.check_output(["git","rev-parse","HEAD"], text=True).strip()
+          out = pathlib.Path("exported-source")
+          with zipfile.ZipFile(archive) as z:
+              bad = z.testzip()
+              if bad:
+                  raise SystemExit("ZIP_CRC_FAILURE=" + bad)
+              z.extractall(out)
+          files = sorted(p for p in out.rglob("*") if p.is_file())
+          lines = [
+              "RUN176_REFERENCE_COMMIT=6216d4adf433afee4185a7092a5215abcf6e1c12",
+              "EXPORT_WORKFLOW_HEAD=" + head,
+              "ARCHIVE_GIT_BLOB_SHA1=" + actual_blob,
+              "ARCHIVE_SHA256=" + hashlib.sha256(raw).hexdigest(),
+              "EXTRACTED_FILE_COUNT=" + str(len(files)),
+              "PATHS_AND_SHA256:"
+          ]
+          lines += [hashlib.sha256(p.read_bytes()).hexdigest() + "  " + p.relative_to(out).as_posix() for p in files]
+          pathlib.Path("SOURCE_EXPORT_MANIFEST.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+          print("\n".join(lines[:5]))
+          print("SOURCE_ARCHIVE_INTEGRITY=PASS")
+          print("SOURCE_EXPORT_FILE_COUNT=" + str(len(files)))
+          PY
+      - name: Upload complete extracted source and integrity manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: v9-run176-full-source-export
+          path: |
+            exported-source/
+            SOURCE_EXPORT_MANIFEST.txt
+          if-no-files-found: error
+          retention-days: 14
