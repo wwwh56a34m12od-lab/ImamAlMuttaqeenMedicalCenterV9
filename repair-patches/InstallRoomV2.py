@@ -85,14 +85,14 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
 
         // Canonical department is the lowest ID for each trimmed, case-insensitive code.
         database.execSQL("CREATE TEMP TABLE _v9_department_merge(oldId INTEGER PRIMARY KEY, newId INTEGER NOT NULL)")
-        database.execSQL("""
+        database.execSQL(\"\"\"
             INSERT INTO _v9_department_merge(oldId, newId)
             SELECT d.id, (SELECT MIN(c.id) FROM departments c
               WHERE LOWER(TRIM(c.code)) = LOWER(TRIM(d.code)))
             FROM departments d
             WHERE d.id <> (SELECT MIN(c.id) FROM departments c
               WHERE LOWER(TRIM(c.code)) = LOWER(TRIM(d.code)))
-        """.trimIndent())
+        \"\"\".trimIndent())
         database.execSQL("UPDATE visits SET departmentId = (SELECT newId FROM _v9_department_merge m WHERE m.oldId = visits.departmentId) WHERE departmentId IN (SELECT oldId FROM _v9_department_merge)")
         database.execSQL("UPDATE department_visits SET departmentId = (SELECT newId FROM _v9_department_merge m WHERE m.oldId = department_visits.departmentId) WHERE departmentId IN (SELECT oldId FROM _v9_department_merge)")
         database.execSQL("UPDATE clinical_records SET departmentId = (SELECT newId FROM _v9_department_merge m WHERE m.oldId = clinical_records.departmentId) WHERE departmentId IN (SELECT oldId FROM _v9_department_merge)")
@@ -102,7 +102,7 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
 
         // Full term identity includes approval and dictionary version. IS is NULL-safe.
         database.execSQL("CREATE TEMP TABLE _v9_term_merge(oldId INTEGER PRIMARY KEY, newId INTEGER NOT NULL)")
-        database.execSQL("""
+        database.execSQL(\"\"\"
             INSERT INTO _v9_term_merge(oldId, newId)
             SELECT t.id, (
               SELECT MIN(c.id) FROM medical_terms c
@@ -125,7 +125,7 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
                 AND c.isApproved = t.isApproved
                 AND c.dictionaryVersion IS t.dictionaryVersion
             )
-        """.trimIndent())
+        \"\"\".trimIndent())
         database.execSQL("UPDATE diagnoses SET approvedTermId = (SELECT newId FROM _v9_term_merge m WHERE m.oldId = diagnoses.approvedTermId) WHERE approvedTermId IN (SELECT oldId FROM _v9_term_merge)")
         database.execSQL("UPDATE diagnosis_entries SET termId = (SELECT newId FROM _v9_term_merge m WHERE m.oldId = diagnosis_entries.termId) WHERE termId IN (SELECT oldId FROM _v9_term_merge)")
         database.execSQL("UPDATE medical_term_translations SET termId = (SELECT newId FROM _v9_term_merge m WHERE m.oldId = medical_term_translations.termId) WHERE termId IN (SELECT oldId FROM _v9_term_merge)")
