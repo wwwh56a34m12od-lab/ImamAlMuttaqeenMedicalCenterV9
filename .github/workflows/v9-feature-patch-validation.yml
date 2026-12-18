@@ -1,0 +1,90 @@
+name: V9 canonical dictionary and department patch validation
+
+on:
+  push:
+    branches:
+      - feature/v9-post-field-test-2026-12-19
+    paths:
+      - "repair-patches/MedicalDictionaryRepository.kt"
+      - "repair-patches/MedicalDictionaryDao.kt"
+      - "repair-patches/DepartmentDao.kt"
+      - "repair-patches/DepartmentRepository.kt"
+      - ".github/workflows/v9-feature-patch-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/v9-post-field-test-2026-12-19
+          persist-credentials: false
+      - name: Verify and extract exact Run 176 archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, pathlib, zipfile
+          p=pathlib.Path("ImamAlMuttaqeenMedicalCenterV9_FULL.zip.zip")
+          b=p.read_bytes()
+          sha1=hashlib.sha1(b"blob "+str(len(b)).encode()+bytes([0])+b).hexdigest()
+          if sha1 != "7f662923592cf30fffbd3a233cee5d85b426dfe4":
+              raise SystemExit("RUN176_ARCHIVE_GIT_BLOB_MISMATCH")
+          with zipfile.ZipFile(p) as z:
+              bad=z.testzip()
+              if bad: raise SystemExit("ZIP_CRC_FAILURE="+bad)
+              z.extractall("source")
+          print("RUN176_ARCHIVE_SHA1="+sha1)
+          print("RUN176_ARCHIVE_SHA256="+hashlib.sha256(b).hexdigest())
+          PY
+      - name: Overlay only reviewed dictionary and department patches
+        shell: bash
+        run: |
+          set -euo pipefail
+          P="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9"
+          install -D repair-patches/MedicalDictionaryRepository.kt "$P/app/src/main/java/com/imam/muttaqeen/v9/data/repository/MedicalDictionaryRepository.kt"
+          install -D repair-patches/MedicalDictionaryDao.kt "$P/app/src/main/java/com/imam/muttaqeen/v9/data/local/dao/MedicalDictionaryDao.kt"
+          install -D repair-patches/DepartmentDao.kt "$P/app/src/main/java/com/imam/muttaqeen/v9/data/local/dao/DepartmentDao.kt"
+          install -D repair-patches/DepartmentRepository.kt "$P/app/src/main/java/com/imam/muttaqeen/v9/data/repository/DepartmentRepository.kt"
+          echo "OVERLAY=4 reviewed files"
+          ! grep -q '?: if (to == "en") term.termEn else term.termAr' "$P/app/src/main/java/com/imam/muttaqeen/v9/data/repository/MedicalDictionaryRepository.kt"
+          grep -q 'DEPT_MED_GI' "$P/app/src/main/java/com/imam/muttaqeen/v9/data/repository/DepartmentRepository.kt"
+          grep -q 'DEPT_PEDS_NEO' "$P/app/src/main/java/com/imam/muttaqeen/v9/data/repository/DepartmentRepository.kt"
+          grep -q 'DEPT_OB_GYN' "$P/app/src/main/java/com/imam/muttaqeen/v9/data/repository/DepartmentRepository.kt"
+          grep -q 'DEPT_ID_DERM_URO' "$P/app/src/main/java/com/imam/muttaqeen/v9/data/repository/DepartmentRepository.kt"
+          grep -q 'DEPT_LAB_RAD' "$P/app/src/main/java/com/imam/muttaqeen/v9/data/repository/DepartmentRepository.kt"
+          grep -q 'DEPT_SYM_DX_RX' "$P/app/src/main/java/com/imam/muttaqeen/v9/data/repository/DepartmentRepository.kt"
+          echo "PATCH_ASSERTIONS=PASS"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+      - name: Build APK, run unit tests, and export Room schema
+        working-directory: source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle :app:assembleDebug :app:testDebugUnitTest --no-daemon --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/gradle-validation.log"
+      - name: Upload schema, build logs, test reports, and APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v9-canonical-dictionary-validation
+          path: |
+            gradle-validation.log
+            source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/schemas/
+            source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/build/reports/
+            source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/build/test-results/
+            source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/build/outputs/apk/debug/
+          if-no-files-found: warn
+          retention-days: 14
