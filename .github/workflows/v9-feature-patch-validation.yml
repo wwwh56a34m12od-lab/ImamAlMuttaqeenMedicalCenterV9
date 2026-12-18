@@ -107,6 +107,9 @@ jobs:
           ! grep -R -E 'rememberNavigator|hiltNavHost|ComposableNavigator' "$P/app/src/main/java/com/imam/muttaqeen/v9/MainActivity.kt"
           grep -q 'data.local.AppDatabase' "$P/app/src/main/java/com/imam/muttaqeen/v9/ImamMedicalApp.kt"
           grep -q 'countVisitsBetween(from: Long, to: Long)' "$P/app/src/main/java/com/imam/muttaqeen/v9/data/repository/VisitRepository.kt"
+          install -D v9-source/app/src/test/java/com/imam/muttaqeen/v9/AppIdentityTest.kt "$P/app/src/test/java/com/imam/muttaqeen/v9/AppIdentityTest.kt"
+          test -s "$P/app/src/test/java/com/imam/muttaqeen/v9/AppIdentityTest.kt"
+          echo "REAL_UNIT_TEST_SOURCE=INSTALLED"
       - name: Overlay only reviewed dictionary and department patches
         shell: bash
         run: |
@@ -142,10 +145,22 @@ jobs:
         run: |
           set -o pipefail
           gradle :app:assembleDebug :app:testDebugUnitTest --no-daemon --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/gradle-validation.log"
-          test -s app/schemas/com.imam.muttaqeen.v9.AppDatabase/1.json
+          test -s app/schemas/com.imam.muttaqeen.v9.data.local.AppDatabase/1.json
           ! grep -q "Schema export directory is not provided" "$GITHUB_WORKSPACE/gradle-validation.log"
           echo "ROOM_SCHEMA_JSON=PASS"
           find app/schemas -name "*.json" -type f -print
+          python3 - <<'PY'
+          import json, pathlib
+          p=pathlib.Path("app/schemas/com.imam.muttaqeen.v9.data.local.AppDatabase/1.json")
+          d=json.loads(p.read_text())
+          assert d["database"]["version"] == 1
+          assert len(d["database"]["entities"]) > 0
+          print("ROOM_SCHEMA_VERSION=1")
+          print("ROOM_SCHEMA_ENTITY_COUNT=" + str(len(d["database"]["entities"])))
+          print("ROOM_SCHEMA_JSON_CONTENT=PASS")
+          PY
+          ! grep -q ":app:testDebugUnitTest NO-SOURCE" "$GITHUB_WORKSPACE/gradle-validation.log"
+          echo "REAL_UNIT_TESTS=PASS"
       - name: Upload schema, build logs, test reports, and APK
         if: always()
         uses: actions/upload-artifact@v4
