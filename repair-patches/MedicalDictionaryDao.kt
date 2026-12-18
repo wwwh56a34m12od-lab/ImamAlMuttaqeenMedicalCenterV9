@@ -4,35 +4,19 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
-import com.imam.muttaqeen.v9.data.local.entity.*
+import com.imam.muttaqeen.v9.data.local.entity.DiagnosisEntryEntity
+import com.imam.muttaqeen.v9.data.local.entity.MedicalDictionarySourceEntity
+import com.imam.muttaqeen.v9.data.local.entity.MedicalTermCategoryEntity
+import com.imam.muttaqeen.v9.data.local.entity.MedicalTermEntity
+import com.imam.muttaqeen.v9.data.local.entity.MedicalTermSynonymEntity
+import com.imam.muttaqeen.v9.data.local.entity.MedicalTermTranslationEntity
+import com.imam.muttaqeen.v9.data.local.entity.DictionaryUpdateLogEntity
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface MedicalDictionaryDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertTermIgnore(term: MedicalTermEntity): Long
-
-    /**
-     * Null-safe, full-identity insert. Never REPLACEs an existing term (which could
-     * cascade-delete its translations/synonyms). The transaction serializes the
-     * lookup/insert path on this Room database connection.
-     */
-    @Transaction
-    suspend fun insertTerm(term: MedicalTermEntity): Long {
-        val existing = findTermByFullIdentity(
-            term.termAr.trim(), term.termEn.trim(),
-            term.abbreviation?.trim()?.takeIf { it.isNotEmpty() },
-            term.categoryId, term.sourceId, term.isApproved, term.dictionaryVersion
-        )
-        if (existing != null) return existing.id
-        val insertedId = insertTermIgnore(term)
-        if (insertedId != -1L) return insertedId
-        return findTermByFullIdentity(
-            term.termAr.trim(), term.termEn.trim(),
-            term.abbreviation?.trim()?.takeIf { it.isNotEmpty() },
-            term.categoryId, term.sourceId, term.isApproved, term.dictionaryVersion
-        )?.id ?: error("Medical term insert was ignored but no matching canonical term exists")
-    }
 
     @Query("""
         SELECT * FROM medical_terms
