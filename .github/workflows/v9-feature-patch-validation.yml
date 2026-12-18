@@ -54,13 +54,13 @@ jobs:
               raise SystemExit("EXPECTED_GRADLE_RESOURCE_MISSING=" + str(resource))
           before = resource.read_bytes()
           text = before.decode("utf-8-sig")
-          pattern = re.compile(r'(<string\\b(?=[^>]*\\bname=["\\']health_office_sanaa["\\'])[^>]*>)(.*?)(</string\\s*>)', re.DOTALL)
+          pattern = re.compile(r'(<string\b(?=[^>]*\bname=["\']health_office_sanaa["\'])[^>]*>)(.*?)(</string\s*>)', re.DOTALL)
           updated, count = pattern.subn(lambda m: m.group(1) + "Sanaa Health Office" + m.group(3), text)
           if count != 1:
               raise SystemExit("EXPECTED_EXACTLY_ONE_ENGLISH_OFFICE_RESOURCE; found=" + str(count))
           resource.write_text(updated, encoding="utf-8")
           ET.parse(resource)
-          malformed = re.compile(r'\\\\u(?![0-9a-fA-F]{4})')
+          malformed = re.compile(r'\\u(?![0-9a-fA-F]{4})')
           offenders = []
           for p in sorted((project / "app/src/main/res").glob("values*/strings.xml")):
               content = p.read_text(encoding="utf-8")
@@ -69,7 +69,7 @@ jobs:
                       offenders.append(f"{p}:{line_no}:{line}")
               ET.parse(p)
           if offenders:
-              raise SystemExit("MALFORMED_UNICODE_ESCAPES:\\n" + "\\n".join(offenders))
+              raise SystemExit("MALFORMED_UNICODE_ESCAPES:\n" + "\n".join(offenders))
           final = resource.read_bytes()
           print("PROJECT_ROOT=" + str(project.resolve()))
           print("FINAL_AAPT_INPUT=" + str(resource.resolve()))
