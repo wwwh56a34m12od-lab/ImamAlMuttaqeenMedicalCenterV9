@@ -73,12 +73,70 @@ migration.write_text("""package com.imam.muttaqeen.v9.data.local.migration
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-/** Additive V1 -> V2 migration. Existing dateOfBirth and patient rows are preserved. */
+/**
+ * V1 -> V2 is additive: it preserves dateOfBirth and all patient rows.
+ * Duplicate references are redirected before duplicate parent rows are removed.
+ */
 val MIGRATION_1_2 = object : Migration(1, 2) {
     override fun migrate(database: SupportSQLiteDatabase) {
         database.execSQL("ALTER TABLE patients ADD COLUMN ageYears INTEGER NOT NULL DEFAULT 0")
         database.execSQL("ALTER TABLE patients ADD COLUMN ageMonths INTEGER NOT NULL DEFAULT 0")
         database.execSQL("ALTER TABLE patients ADD COLUMN ageDays INTEGER NOT NULL DEFAULT 0")
+
+        // Canonical department is the lowest ID for each trimmed, case-insensitive code.
+        database.execSQL("CREATE TEMP TABLE _v9_department_merge(oldId INTEGER PRIMARY KEY, newId INTEGER NOT NULL)")
+        database.execSQL("""
+            INSERT INTO _v9_department_merge(oldId, newId)
+            SELECT d.id, (SELECT MIN(c.id) FROM departments c
+              WHERE LOWER(TRIM(c.code)) = LOWER(TRIM(d.code)))
+            FROM departments d
+            WHERE d.id <> (SELECT MIN(c.id) FROM departments c
+              WHERE LOWER(TRIM(c.code)) = LOWER(TRIM(d.code)))
+        """.trimIndent())
+        database.execSQL("UPDATE visits SET departmentId = (SELECT newId FROM _v9_department_merge m WHERE m.oldId = visits.departmentId) WHERE departmentId IN (SELECT oldId FROM _v9_department_merge)")
+        database.execSQL("UPDATE department_visits SET departmentId = (SELECT newId FROM _v9_department_merge m WHERE m.oldId = department_visits.departmentId) WHERE departmentId IN (SELECT oldId FROM _v9_department_merge)")
+        database.execSQL("UPDATE clinical_records SET departmentId = (SELECT newId FROM _v9_department_merge m WHERE m.oldId = clinical_records.departmentId) WHERE departmentId IN (SELECT oldId FROM _v9_department_merge)")
+        database.execSQL("UPDATE employees SET departmentId = (SELECT newId FROM _v9_department_merge m WHERE m.oldId = employees.departmentId) WHERE departmentId IN (SELECT oldId FROM _v9_department_merge)")
+        database.execSQL("DELETE FROM departments WHERE id IN (SELECT oldId FROM _v9_department_merge)")
+        database.execSQL("DROP TABLE _v9_department_merge")
+
+        // Full term identity includes approval and dictionary version. IS is NULL-safe.
+        database.execSQL("CREATE TEMP TABLE _v9_term_merge(oldId INTEGER PRIMARY KEY, newId INTEGER NOT NULL)")
+        database.execSQL("""
+            INSERT INTO _v9_term_merge(oldId, newId)
+            SELECT t.id, (
+              SELECT MIN(c.id) FROM medical_terms c
+              WHERE LOWER(TRIM(c.termAr)) = LOWER(TRIM(t.termAr))
+                AND LOWER(TRIM(c.termEn)) = LOWER(TRIM(t.termEn))
+                AND c.abbreviation IS t.abbreviation
+                AND c.categoryId IS t.categoryId
+                AND c.sourceId IS t.sourceId
+                AND c.isApproved = t.isApproved
+                AND c.dictionaryVersion IS t.dictionaryVersion
+            )
+            FROM medical_terms t
+            WHERE t.id <> (
+              SELECT MIN(c.id) FROM medical_terms c
+              WHERE LOWER(TRIM(c.termAr)) = LOWER(TRIM(t.termAr))
+                AND LOWER(TRIM(c.termEn)) = LOWER(TRIM(t.termEn))
+                AND c.abbreviation IS t.abbreviation
+                AND c.categoryId IS t.categoryId
+                AND c.sourceId IS t.sourceId
+                AND c.isApproved = t.isApproved
+                AND c.dictionaryVersion IS t.dictionaryVersion
+            )
+        """.trimIndent())
+        database.execSQL("UPDATE diagnoses SET approvedTermId = (SELECT newId FROM _v9_term_merge m WHERE m.oldId = diagnoses.approvedTermId) WHERE approvedTermId IN (SELECT oldId FROM _v9_term_merge)")
+        database.execSQL("UPDATE diagnosis_entries SET termId = (SELECT newId FROM _v9_term_merge m WHERE m.oldId = diagnosis_entries.termId) WHERE termId IN (SELECT oldId FROM _v9_term_merge)")
+        database.execSQL("UPDATE medical_term_translations SET termId = (SELECT newId FROM _v9_term_merge m WHERE m.oldId = medical_term_translations.termId) WHERE termId IN (SELECT oldId FROM _v9_term_merge)")
+        database.execSQL("UPDATE medical_term_synonyms SET termId = (SELECT newId FROM _v9_term_merge m WHERE m.oldId = medical_term_synonyms.termId) WHERE termId IN (SELECT oldId FROM _v9_term_merge)")
+        database.execSQL("DELETE FROM medical_terms WHERE id IN (SELECT oldId FROM _v9_term_merge)")
+        database.execSQL("DROP TABLE _v9_term_merge")
+
+        // Expression indexes cover nullable identity parts; unlike ordinary UNIQUE indexes,
+        // COALESCE prevents multiple NULL identities from bypassing uniqueness.
+        database.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_departments_code_normalized ON departments(LOWER(TRIM(code)))")
+        database.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_medical_terms_identity_normalized ON medical_terms(LOWER(TRIM(termAr)), LOWER(TRIM(termEn)), COALESCE(abbreviation, ''), COALESCE(categoryId, -1), COALESCE(sourceId, -1), isApproved, COALESCE(dictionaryVersion, ''))")
     }
 }
 """, encoding="utf-8")
