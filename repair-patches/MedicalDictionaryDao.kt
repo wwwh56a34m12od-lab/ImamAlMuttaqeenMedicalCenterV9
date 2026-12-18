@@ -9,7 +9,47 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface MedicalDictionaryDao {
-    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertTerm(term: MedicalTermEntity): Long
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertTermIgnore(term: MedicalTermEntity): Long
+
+    /**
+     * Null-safe, full-identity insert. Never REPLACEs an existing term (which could
+     * cascade-delete its translations/synonyms). The transaction serializes the
+     * lookup/insert path on this Room database connection.
+     */
+    @Transaction
+    suspend fun insertTerm(term: MedicalTermEntity): Long {
+        val existing = findTermByFullIdentity(
+            term.termAr.trim(), term.termEn.trim(),
+            term.abbreviation?.trim()?.takeIf { it.isNotEmpty() },
+            term.categoryId, term.sourceId, term.isApproved, term.dictionaryVersion
+        )
+        if (existing != null) return existing.id
+        val insertedId = insertTermIgnore(term)
+        if (insertedId != -1L) return insertedId
+        return findTermByFullIdentity(
+            term.termAr.trim(), term.termEn.trim(),
+            term.abbreviation?.trim()?.takeIf { it.isNotEmpty() },
+            term.categoryId, term.sourceId, term.isApproved, term.dictionaryVersion
+        )?.id ?: error("Medical term insert was ignored but no matching canonical term exists")
+    }
+
+    @Query("""
+        SELECT * FROM medical_terms
+        WHERE LOWER(TRIM(termAr)) = LOWER(TRIM(:termAr))
+          AND LOWER(TRIM(termEn)) = LOWER(TRIM(:termEn))
+          AND abbreviation IS :abbreviation
+          AND categoryId IS :categoryId
+          AND sourceId IS :sourceId
+          AND isApproved = :isApproved
+          AND dictionaryVersion IS :dictionaryVersion
+        ORDER BY id ASC LIMIT 1
+    """)
+    suspend fun findTermByFullIdentity(
+        termAr: String, termEn: String, abbreviation: String?,
+        categoryId: Long?, sourceId: Long?, isApproved: Boolean,
+        dictionaryVersion: String?
+    ): MedicalTermEntity?
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertTranslation(translation: MedicalTermTranslationEntity): Long
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertSynonym(synonym: MedicalTermSynonymEntity): Long
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertCategory(category: MedicalTermCategoryEntity): Long
