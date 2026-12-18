@@ -17,6 +17,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   validate:
@@ -45,6 +46,25 @@ jobs:
           print("RUN176_ARCHIVE_SHA1="+sha1)
           print("RUN176_ARCHIVE_SHA256="+hashlib.sha256(b).hexdigest())
           PY
+      - name: Restore immutable Room V1 schema reference from Run 12
+        uses: dawidd6/action-download-artifact@v6
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          run_id: 50328088052
+          name: v9-canonical-dictionary-validation
+          path: reference-artifact
+      - name: Preserve and verify immutable Room V1 schema
+        shell: bash
+        run: |
+          set -euo pipefail
+          SRC="reference-artifact/source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/schemas/com.imam.muttaqeen.v9.data.local.AppDatabase/1.json"
+          DST="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/schemas/com.imam.muttaqeen.v9.data.local.AppDatabase/1.json"
+          test -s "$SRC"
+          mkdir -p "$(dirname "$DST")"
+          cp "$SRC" "$DST"
+          echo "ddbaca8b6bf0228c4ee910b5e2583a25a301d762731d4a5e77c140aaac572d87  $DST" | sha256sum -c -
+          echo "IMMUTABLE_ROOM_V1_SCHEMA_RESTORED=PASS"
       - name: Normalize extracted English office resource before AAPT
         shell: bash
         run: |
@@ -167,6 +187,7 @@ jobs:
           gradle :app:assembleDebug :app:testDebugUnitTest --no-daemon --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/gradle-validation.log"
           test -s app/schemas/com.imam.muttaqeen.v9.data.local.AppDatabase/1.json
           test -s app/schemas/com.imam.muttaqeen.v9.data.local.AppDatabase/2.json
+          echo "ddbaca8b6bf0228c4ee910b5e2583a25a301d762731d4a5e77c140aaac572d87  app/schemas/com.imam.muttaqeen.v9.data.local.AppDatabase/1.json" | sha256sum -c -
           ! grep -q "Schema export directory is not provided" "$GITHUB_WORKSPACE/gradle-validation.log"
           echo "ROOM_SCHEMA_JSON=PASS"
           find app/schemas -name "*.json" -type f -print
