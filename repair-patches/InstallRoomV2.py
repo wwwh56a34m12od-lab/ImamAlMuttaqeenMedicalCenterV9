@@ -133,11 +133,7 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
         database.execSQL("DELETE FROM medical_terms WHERE id IN (SELECT oldId FROM _v9_term_merge)")
         database.execSQL("DROP TABLE _v9_term_merge")
 
-        // Expression indexes cover nullable identity parts; unlike ordinary UNIQUE indexes,
-        // COALESCE prevents multiple NULL identities from bypassing uniqueness.
-        database.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_departments_code_normalized ON departments(LOWER(TRIM(code)))")
-        database.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_medical_terms_identity_normalized ON medical_terms(LOWER(TRIM(termAr)), LOWER(TRIM(termEn)), COALESCE(abbreviation, ''), COALESCE(categoryId, -1), COALESCE(sourceId, -1), isApproved, COALESCE(dictionaryVersion, ''))")
-    }
+        // Canonicalization is enforced by the serialized Room @Transaction insert-if-missing APIs.\n    }
 }
 """, encoding="utf-8")
 
