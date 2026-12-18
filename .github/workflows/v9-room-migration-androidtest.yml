@@ -1,0 +1,183 @@
+name: V9 Room V1 to V2 real Android migration gate
+
+on:
+  push:
+    branches:
+      - fix/v9-room-migration-instrumented-2026-12-18
+    paths:
+      - "repair-patches/InstallRoomV2.py"
+      - "repair-patches/RoomKspCorrections.py"
+      - "repair-patches/RoomV2Constraints.py"
+      - "repair-patches/UserEntities.kt"
+      - "v9-source/app/build.gradle.kts"
+      - "v9-source/app/src/androidTest/**"
+      - ".github/workflows/v9-room-migration-androidtest.yml"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  room-v1-v2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/v9-room-migration-instrumented-2026-12-18
+          persist-credentials: false
+
+      - name: Verify and extract exact Run 176 source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, pathlib, zipfile
+          p=pathlib.Path("ImamAlMuttaqeenMedicalCenterV9_FULL.zip.zip")
+          b=p.read_bytes()
+          sha1=hashlib.sha1(b"blob "+str(len(b)).encode()+bytes([0])+b).hexdigest()
+          assert sha1 == "7f662923592cf30fffbd3a233cee5d85b426dfe4", sha1
+          with zipfile.ZipFile(p) as z:
+              bad=z.testzip()
+              if bad: raise SystemExit("ZIP_CRC_FAILURE="+bad)
+              z.extractall("source")
+          print("RUN176_ARCHIVE_GIT_BLOB_SHA1="+sha1)
+          print("RUN176_ARCHIVE_SHA256="+hashlib.sha256(b).hexdigest())
+          PY
+
+      - name: Restore immutable Room V1 schema
+        uses: dawidd6/action-download-artifact@v6
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          run_id: 50328088052
+          name: v9-canonical-dictionary-validation
+          path: reference-artifact
+
+      - name: Verify and restore immutable V1 schema
+        shell: bash
+        run: |
+          set -euo pipefail
+          SRC="reference-artifact/source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/schemas/com.imam.muttaqeen.v9.data.local.AppDatabase/1.json"
+          DST="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/schemas/com.imam.muttaqeen.v9.data.local.AppDatabase/1.json"
+          test -s "$SRC"
+          mkdir -p "$(dirname "$DST")"
+          cp "$SRC" "$DST"
+          echo "ddbaca8b6bf0228c4ee910b5e2583a25a301d762731d4a5e77c140aaac572d87  $DST" | sha256sum -c -
+
+      - name: Normalize the known extracted English resource
+        shell: bash
+        run: |
+          set -euo pipefail
+          P="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9"
+          python3 - <<'PY'
+          import pathlib,re,xml.etree.ElementTree as ET
+          p=pathlib.Path("source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/src/main/res/values-en/strings.xml")
+          s=p.read_text(encoding="utf-8-sig")
+          pat=re.compile(r'(<string\\b(?=[^>]*\\bname=["\\']health_office_sanaa["\\'])[^>]*>)(.*?)(</string\\s*>)',re.S)
+          s,n=pat.subn(lambda m:m.group(1)+"Sanaa Health Office"+m.group(3),s)
+          if n != 1: raise SystemExit("EXPECTED_EXACTLY_ONE_HEALTH_OFFICE_STRING; found="+str(n))
+          p.write_text(s,encoding="utf-8")
+          for f in pathlib.Path("source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/src/main/res").glob("values*/strings.xml"):
+              ET.parse(f)
+          print("RESOURCE_NORMALIZATION=PASS")
+          PY
+
+      - name: Install canonical V9 application sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          P="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9"
+          install -D v9-source/app/src/main/java/com/imam/muttaqeen/v9/ImamMedicalApp.kt "$P/app/src/main/java/com/imam/muttaqeen/v9/ImamMedicalApp.kt"
+          install -D v9-source/app/src/main/java/com/imam/muttaqeen/v9/MainActivity.kt "$P/app/src/main/java/com/imam/muttaqeen/v9/MainActivity.kt"
+          install -D v9-source/app/src/main/java/com/imam/muttaqeen/v9/data/repository/VisitRepository.kt "$P/app/src/main/java/com/imam/muttaqeen/v9/data/repository/VisitRepository.kt"
+          install -D v9-source/app/src/main/java/com/imam/muttaqeen/v9/core/navigation/NavHost.kt "$P/app/src/main/java/com/imam/muttaqeen/v9/core/navigation/NavHost.kt"
+          install -D v9-source/app/src/main/java/com/imam/muttaqeen/v9/feature/diagnosis/DiagnosisScreen.kt "$P/app/src/main/java/com/imam/muttaqeen/v9/feature/diagnosis/DiagnosisScreen.kt"
+          install -D v9-source/app/build.gradle.kts "$P/app/build.gradle.kts"
+          install -D v9-source/app/src/test/java/com/imam/muttaqeen/v9/AppIdentityTest.kt "$P/app/src/test/java/com/imam/muttaqeen/v9/AppIdentityTest.kt"
+          install -D v9-source/app/src/androidTest/java/com/imam/muttaqeen/v9/RoomV1ToV2MigrationTest.kt "$P/app/src/androidTest/java/com/imam/muttaqeen/v9/RoomV1ToV2MigrationTest.kt"
+          echo "CANONICAL_V9_FILES_INSTALLED=7"
+          echo "ROOM_ANDROID_TEST_INSTALLED=PASS"
+
+      - name: Apply dictionary, Room KSP, and V2 schema corrections
+        shell: bash
+        run: |
+          set -euo pipefail
+          P="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9"
+          install -D repair-patches/MedicalDictionaryRepository.kt "$P/app/src/main/java/com/imam/muttaqeen/v9/data/repository/MedicalDictionaryRepository.kt"
+          install -D repair-patches/MedicalDictionaryDao.kt "$P/app/src/main/java/com/imam/muttaqeen/v9/data/local/dao/MedicalDictionaryDao.kt"
+          install -D repair-patches/DepartmentDao.kt "$P/app/src/main/java/com/imam/muttaqeen/v9/data/local/dao/DepartmentDao.kt"
+          install -D repair-patches/DepartmentRepository.kt "$P/app/src/main/java/com/imam/muttaqeen/v9/data/repository/DepartmentRepository.kt"
+          python3 repair-patches/RoomKspCorrections.py "$P"
+          python3 repair-patches/InstallRoomV2.py "$P"
+          python3 repair-patches/RoomV2Constraints.py "$P"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Build APK, run JVM tests, and validate schema exports
+        working-directory: source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle :app:assembleDebug :app:testDebugUnitTest --no-daemon --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/gradle-validation.log"
+          test -s app/schemas/com.imam.muttaqeen.v9.data.local.AppDatabase/1.json
+          test -s app/schemas/com.imam.muttaqeen.v9.data.local.AppDatabase/2.json
+          echo "ddbaca8b6bf0228c4ee910b5e2583a25a301d762731d4a5e77c140aaac572d87  app/schemas/com.imam.muttaqeen.v9.data.local.AppDatabase/1.json" | sha256sum -c -
+          ! grep -q ":app:testDebugUnitTest NO-SOURCE" "$GITHUB_WORKSPACE/gradle-validation.log"
+          python3 - <<'PY'
+          import json,pathlib
+          root=pathlib.Path("app/schemas/com.imam.muttaqeen.v9.data.local.AppDatabase")
+          old=json.loads((root/"1.json").read_text())["database"]
+          new=json.loads((root/"2.json").read_text())["database"]
+          assert old["version"]==1 and new["version"]==2
+          assert len(old["entities"])==len(new["entities"])==95
+          entities={e["tableName"]:e for e in new["entities"]}
+          def has_index(table,name):
+              return any(i["name"]==name for i in entities[table]["indices"])
+          assert has_index("departments","index_departments_code")
+          assert has_index("role_permissions","index_role_permissions_permissionId")
+          assert has_index("user_roles","index_user_roles_roleId")
+          patients=next(e for e in new["entities"] if e["tableName"]=="patients")
+          fields={f["columnName"] for f in patients["fields"]}
+          assert {"ageYears","ageMonths","ageDays","dateOfBirth"} <= fields
+          print("V1_SCHEMA_SHA256_PRESERVED=PASS")
+          print("V2_SCHEMA_VERSION_AND_ENTITY_COUNT=PASS")
+          print("DEPARTMENT_UNIQUE_INDEX=PASS")
+          print("USER_FOREIGN_KEY_INDICES=2_PASS")
+          print("PATIENT_AGE_COLUMNS=PASS")
+          PY
+
+      - name: Execute actual Room migration on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: Pixel 2
+          script: gradle :app:connectedDebugAndroidTest --no-daemon --stacktrace
+
+      - name: Upload build, schema, JVM, and Android migration evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v9-room-v1-v2-android-migration-evidence
+          path: |
+            gradle-validation.log
+            source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/schemas/
+            source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/build/reports/
+            source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/build/test-results/
+            source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/build/outputs/apk/debug/
+            source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/build/outputs/androidTest-results/
+          if-no-files-found: warn
+          retention-days: 14
