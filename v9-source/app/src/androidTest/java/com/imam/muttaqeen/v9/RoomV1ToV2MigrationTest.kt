@@ -1,6 +1,7 @@
 package com.imam.muttaqeen.v9
 
 import android.content.Context
+import android.util.Log
 import androidx.room.Room
 import androidx.room.testing.MigrationTestHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -52,8 +53,14 @@ class RoomV1ToV2MigrationTest {
             .build()
         try {
             val db = room.openHelper.writableDatabase
-            assertEquals(1, db.query("SELECT COUNT(*) FROM departments").use { it.moveToFirst(); it.getInt(0) })
-            assertEquals(1, db.query("SELECT COUNT(*) FROM medical_terms").use { it.moveToFirst(); it.getInt(0) })
+            fun countRows(table: String): Int =
+                db.query("SELECT COUNT(*) FROM $table").use { it.moveToFirst(); it.getInt(0) }
+
+            Log.i("V9_MIGRATION_EVIDENCE", "V2_DATABASE_OPENED=PASS")
+            Log.i("V9_MIGRATION_EVIDENCE", "TABLE_COUNT departments=${countRows("departments")}")
+            Log.i("V9_MIGRATION_EVIDENCE", "TABLE_COUNT medical_terms=${countRows("medical_terms")}")
+            assertEquals(1, countRows("departments"))
+            assertEquals(1, countRows("medical_terms"))
             assertEquals(1, db.query("SELECT departmentId FROM visits WHERE id=1").use { it.moveToFirst(); it.getLong(0) })
             assertEquals(1, db.query("SELECT departmentId FROM department_visits WHERE id=1").use { it.moveToFirst(); it.getLong(0) })
             assertEquals(1, db.query("SELECT departmentId FROM clinical_records WHERE id=1").use { it.moveToFirst(); it.getLong(0) })
@@ -70,11 +77,22 @@ class RoomV1ToV2MigrationTest {
                 "medical_term_translations" to 1, "medical_term_synonyms" to 1
             )
             childCounts.forEach { (table, expected) ->
-                assertEquals(table, expected, db.query("SELECT COUNT(*) FROM $table").use { it.moveToFirst(); it.getInt(0) })
+                val actual = countRows(table)
+                Log.i("V9_MIGRATION_EVIDENCE", "TABLE_COUNT $table=$actual")
+                assertEquals(table, expected, actual)
             }
 
             db.query("PRAGMA foreign_key_check").use { violations ->
-                assertFalse("PRAGMA foreign_key_check returned orphan rows", violations.moveToFirst())
+                var violationCount = 0
+                while (violations.moveToNext()) {
+                    violationCount++
+                    val detail = (0 until violations.columnCount).joinToString(",") { index ->
+                        "${violations.getString(index)}"
+                    }
+                    Log.e("V9_MIGRATION_EVIDENCE", "FOREIGN_KEY_VIOLATION=$detail")
+                }
+                Log.i("V9_MIGRATION_EVIDENCE", "PRAGMA_FOREIGN_KEY_CHECK violations=$violationCount")
+                assertEquals("PRAGMA foreign_key_check returned orphan rows", 0, violationCount)
             }
             assertEquals(1, db.query("SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name='index_departments_code'").use { it.moveToFirst(); it.getInt(0) })
         } finally {
