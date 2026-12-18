@@ -52,11 +52,11 @@ interface MedicalDictionaryDao {
             term.categoryId, term.sourceId, term.isApproved, term.dictionaryVersion
         )?.id ?: -1L
     }
-    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertTranslation(translation: MedicalTermTranslationEntity): Long
-    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertSynonym(synonym: MedicalTermSynonymEntity): Long
-    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertCategory(category: MedicalTermCategoryEntity): Long
-    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertSource(source: MedicalDictionarySourceEntity): Long
-    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertUpdateLog(log: DictionaryUpdateLogEntity): Long
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertTranslation(translation: MedicalTermTranslationEntity): Long
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertSynonym(synonym: MedicalTermSynonymEntity): Long
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertCategory(category: MedicalTermCategoryEntity): Long
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertSource(source: MedicalDictionarySourceEntity): Long
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertUpdateLog(log: DictionaryUpdateLogEntity): Long
     @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertDiagnosisEntry(entry: DiagnosisEntryEntity): Long
 
     @Query("SELECT * FROM medical_terms WHERE termAr LIKE '%' || :query || '%' OR termEn LIKE '%' || :query || '%' OR abbreviation LIKE '%' || :query || '%' ORDER BY termAr LIMIT 100")
