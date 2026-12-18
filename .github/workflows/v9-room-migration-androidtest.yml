@@ -163,6 +163,26 @@ jobs:
           print("PATIENT_AGE_COLUMNS=PASS")
           PY
 
+      - name: Pre-flight extracted Android project before emulator minutes
+        shell: bash
+        run: |
+          set -euo pipefail
+          WORKDIR="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9"
+          test -d "$WORKDIR" || { echo "PREFLIGHT_FAIL_PROJECT_DIR=$WORKDIR"; exit 40; }
+          test -f "$WORKDIR/settings.gradle.kts" -o -f "$WORKDIR/settings.gradle" || { echo "PREFLIGHT_FAIL_SETTINGS_GRADLE"; exit 41; }
+          test -f "$WORKDIR/build.gradle.kts" -o -f "$WORKDIR/build.gradle" || { echo "PREFLIGHT_FAIL_ROOT_BUILD_GRADLE"; exit 42; }
+          test -s "$WORKDIR/app/build.gradle.kts" || { echo "PREFLIGHT_FAIL_APP_BUILD_GRADLE"; exit 43; }
+          test -s "$WORKDIR/app/src/main/java/com/imam/muttaqeen/v9/MainActivity.kt" || { echo "PREFLIGHT_FAIL_ANDROID_MAIN_SOURCE"; exit 44; }
+          test -s "$WORKDIR/app/src/androidTest/java/com/imam/muttaqeen/v9/RoomV1ToV2MigrationTest.kt" || { echo "PREFLIGHT_FAIL_ROOM_MIGRATION_TEST"; exit 45; }
+          test -s "$WORKDIR/app/src/main/java/com/imam/muttaqeen/v9/data/local/migration/DatabaseMigrations.kt" || { echo "PREFLIGHT_FAIL_MIGRATION_SOURCE"; exit 46; }
+          if [ -x "$WORKDIR/gradlew" ]; then echo "PREFLIGHT_GRADLE=./gradlew"; else command -v gradle >/dev/null || { echo "PREFLIGHT_FAIL_NO_GRADLE_EXECUTABLE"; exit 47; }; echo "PREFLIGHT_GRADLE=gradle-8.11.1"; fi
+          if grep -R -n "fallbackToDestructiveMigration" "$WORKDIR/app/src/main/java"; then echo "PREFLIGHT_FAIL_DESTRUCTIVE_MIGRATION_API_FOUND"; exit 48; fi
+          echo "PREFLIGHT_WORKDIR=$WORKDIR"
+          echo "PREFLIGHT_SETTINGS_AND_BUILD_FILES=PASS"
+          echo "PREFLIGHT_ANDROID_SOURCE_AND_ROOM_TEST=PASS"
+          echo "PREFLIGHT_MIGRATION_SOURCE=PASS"
+          echo "PREFLIGHT_DESTRUCTIVE_MIGRATION_SCAN=PASS"
+
       - name: Verify KVM acceleration availability
         shell: bash
         run: |
@@ -187,9 +207,33 @@ jobs:
           emulator-boot-timeout: 900
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           # The action executes script lines via /usr/bin/sh -c individually.
-          # Keep the whole test-and-capture sequence in one explicit bash process.
+          # Change into the extracted Gradle root explicitly inside the bash process.
           script: |
-            bash -c 'set -o pipefail; D="$GITHUB_WORKSPACE/android-migration-diagnostics"; mkdir -p "$D"; adb devices -l > "$D/adb-devices-before-test.txt"; adb shell getprop > "$D/emulator-getprop-before-test.txt"; adb shell getprop sys.boot_completed | grep -qx 1 || exit 31; adb shell getprop ro.build.version.sdk > "$D/android-api-level.txt"; echo ANDROID_EMULATOR_BOOT_COMPLETED=1; echo ROOM_TEST_CLASS=com.imam.muttaqeen.v9.RoomV1ToV2MigrationTest; TEST_STATUS=0; gradle :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.imam.muttaqeen.v9.RoomV1ToV2MigrationTest --no-daemon --stacktrace 2>&1 | tee "$D/android-migration-test.log" || TEST_STATUS=$?; adb logcat -d -v threadtime > "$D/android-migration-logcat.txt" 2>&1 || true; adb devices -l > "$D/adb-devices-final.txt" 2>&1 || true; adb shell getprop > "$D/emulator-getprop-final.txt" 2>&1 || true; exit "$TEST_STATUS"'
+            bash -c '
+              set -uo pipefail
+              D="$GITHUB_WORKSPACE/android-migration-diagnostics"
+              WORKDIR="$GITHUB_WORKSPACE/source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9"
+              mkdir -p "$D"
+              cd "$WORKDIR" || exit 32
+              test -f settings.gradle.kts -o -f settings.gradle || { echo "ANDROID_TEST_FAIL_SETTINGS_GRADLE_MISSING"; exit 33; }
+              test -f app/build.gradle.kts || { echo "ANDROID_TEST_FAIL_APP_BUILD_GRADLE_MISSING"; exit 34; }
+              test -s app/src/androidTest/java/com/imam/muttaqeen/v9/RoomV1ToV2MigrationTest.kt || { echo "ANDROID_TEST_FAIL_TEST_SOURCE_MISSING"; exit 35; }
+              if [ -x ./gradlew ]; then GRADLE=./gradlew; else GRADLE=gradle; fi
+              echo "ANDROID_TEST_WORKDIR=$PWD"
+              echo "ANDROID_TEST_GRADLE=$GRADLE"
+              adb devices -l > "$D/adb-devices-before-test.txt"
+              adb shell getprop > "$D/emulator-getprop-before-test.txt"
+              adb shell getprop sys.boot_completed | grep -qx 1 || exit 31
+              adb shell getprop ro.build.version.sdk > "$D/android-api-level.txt"
+              echo ANDROID_EMULATOR_BOOT_COMPLETED=1
+              echo ROOM_TEST_CLASS=com.imam.muttaqeen.v9.RoomV1ToV2MigrationTest
+              TEST_STATUS=0
+              "$GRADLE" :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.imam.muttaqeen.v9.RoomV1ToV2MigrationTest --no-daemon --stacktrace 2>&1 | tee "$D/android-migration-test.log" || TEST_STATUS=$?
+              adb logcat -d -v threadtime > "$D/android-migration-logcat.txt" 2>&1 || true
+              adb devices -l > "$D/adb-devices-final.txt" 2>&1 || true
+              adb shell getprop > "$D/emulator-getprop-final.txt" 2>&1 || true
+              exit "$TEST_STATUS"
+            '
       - name: Collect Android migration diagnostics
         if: always()
         shell: bash
