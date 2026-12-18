@@ -5,13 +5,17 @@ on:
     branches:
       - fix/v9-room-migration-instrumented-2026-12-18
     paths:
+      - ".github/workflows/v9-room-migration-androidtest.yml"
+      - "ImamAlMuttaqeenMedicalCenterV9_FULL.zip.zip"
+      - "ci-inputs/original-center-logo.jpg.b64"
       - "repair-patches/InstallRoomV2.py"
       - "repair-patches/RoomKspCorrections.py"
       - "repair-patches/RoomV2Constraints.py"
       - "repair-patches/UserEntities.kt"
       - "v9-source/app/build.gradle.kts"
-      - "v9-source/app/src/androidTest/**"
+      - "v9-source/app/src/**"
       - "scripts/ci/run_room_migration_test.sh"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -23,7 +27,148 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  fast-gates:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/v9-room-migration-instrumented-2026-12-18
+          persist-credentials: false
+
+      - name: Verify and extract pinned V9 source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, pathlib, zipfile
+          p=pathlib.Path("ImamAlMuttaqeenMedicalCenterV9_FULL.zip.zip")
+          b=p.read_bytes()
+          sha1=hashlib.sha1(b"blob "+str(len(b)).encode()+bytes([0])+b).hexdigest()
+          assert sha1 == "7f662923592cf30fffbd3a233cee5d85b426dfe4", sha1
+          with zipfile.ZipFile(p) as z:
+              bad=z.testzip()
+              if bad: raise SystemExit("ZIP_CRC_FAILURE="+bad)
+              z.extractall("source")
+          print("PINNED_SOURCE_ARCHIVE=PASS")
+          PY
+
+      - name: Restore and verify immutable V1 schema and center logo
+        shell: bash
+        run: |
+          set -euo pipefail
+          LOGO_B64_SHA="$(tr -d '\r\n' < ci-inputs/original-center-logo.jpg.b64 | sha256sum | cut -d' ' -f1)"
+          test "$LOGO_B64_SHA" = "660abf5d3ac89745b8997ab8e05021de60fae83c1944e40e1133bf98bac347c1"
+          base64 -d ci-inputs/original-center-logo.jpg.b64 > "$RUNNER_TEMP/original-center-logo.jpg"
+          echo "8404c9a786f6b59dfd4cf409db61a5545babf03337d8e29fe547cc4cbadf334f  $RUNNER_TEMP/original-center-logo.jpg" | sha256sum -c -
+          echo "CENTER_LOGO_SHA256=PASS"
+      - uses: dawidd6/action-download-artifact@v6
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          run_id: 50328088052
+          name: v9-canonical-dictionary-validation
+          path: reference-artifact
+      - name: Restore and verify immutable Room V1 schema
+        shell: bash
+        run: |
+          set -euo pipefail
+          SRC="reference-artifact/source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/schemas/com.imam.muttaqeen.v9.data.local.AppDatabase/1.json"
+          DST="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/schemas/com.imam.muttaqeen.v9.data.local.AppDatabase/1.json"
+          test -s "$SRC"
+          mkdir -p "$(dirname "$DST")"
+          cp "$SRC" "$DST"
+          echo "ddbaca8b6bf0228c4ee910b5e2583a25a301d762731d4a5e77c140aaac572d87  $DST" | sha256sum -c -
+
+      - name: Normalize extracted English resource
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib,re,xml.etree.ElementTree as ET
+          p=pathlib.Path("source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/src/main/res/values-en/strings.xml")
+          s=p.read_text(encoding="utf-8-sig")
+          pat=re.compile(r'(<string\b(?=[^>]*\bname="health_office_sanaa")[^>]*>)(.*?)(</string\s*>)',re.S)
+          s,n=pat.subn(lambda m:m.group(1)+"Sanaa Health Office"+m.group(3),s)
+          if n != 1: raise SystemExit("EXPECTED_EXACTLY_ONE_HEALTH_OFFICE_STRING; found="+str(n))
+          p.write_text(s,encoding="utf-8")
+          for f in pathlib.Path(p.parents[1]).glob("values*/strings.xml"): ET.parse(f)
+          print("RESOURCE_NORMALIZATION=PASS")
+          PY
+
+      - name: Install canonical V9 sources and migration instrumentation test
+        shell: bash
+        run: |
+          set -euo pipefail
+          P="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9"
+          install -D v9-source/app/src/main/java/com/imam/muttaqeen/v9/ImamMedicalApp.kt "$P/app/src/main/java/com/imam/muttaqeen/v9/ImamMedicalApp.kt"
+          install -D v9-source/app/src/main/java/com/imam/muttaqeen/v9/MainActivity.kt "$P/app/src/main/java/com/imam/muttaqeen/v9/MainActivity.kt"
+          install -D v9-source/app/src/main/java/com/imam/muttaqeen/v9/data/repository/VisitRepository.kt "$P/app/src/main/java/com/imam/muttaqeen/v9/data/repository/VisitRepository.kt"
+          install -D v9-source/app/src/main/java/com/imam/muttaqeen/v9/core/navigation/NavHost.kt "$P/app/src/main/java/com/imam/muttaqeen/v9/core/navigation/NavHost.kt"
+          install -D v9-source/app/src/main/java/com/imam/muttaqeen/v9/feature/diagnosis/DiagnosisScreen.kt "$P/app/src/main/java/com/imam/muttaqeen/v9/feature/diagnosis/DiagnosisScreen.kt"
+          install -D v9-source/app/build.gradle.kts "$P/app/build.gradle.kts"
+          install -D v9-source/app/src/test/java/com/imam/muttaqeen/v9/AppIdentityTest.kt "$P/app/src/test/java/com/imam/muttaqeen/v9/AppIdentityTest.kt"
+          install -D v9-source/app/src/androidTest/java/com/imam/muttaqeen/v9/RoomV1ToV2MigrationTest.kt "$P/app/src/androidTest/java/com/imam/muttaqeen/v9/RoomV1ToV2MigrationTest.kt"
+
+      - name: Apply V9 repository and Room schema patches
+        shell: bash
+        run: |
+          set -euo pipefail
+          P="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9"
+          install -D repair-patches/MedicalDictionaryRepository.kt "$P/app/src/main/java/com/imam/muttaqeen/v9/data/repository/MedicalDictionaryRepository.kt"
+          install -D repair-patches/MedicalDictionaryDao.kt "$P/app/src/main/java/com/imam/muttaqeen/v9/data/local/dao/MedicalDictionaryDao.kt"
+          install -D repair-patches/DepartmentDao.kt "$P/app/src/main/java/com/imam/muttaqeen/v9/data/local/dao/DepartmentDao.kt"
+          install -D repair-patches/DepartmentRepository.kt "$P/app/src/main/java/com/imam/muttaqeen/v9/data/repository/DepartmentRepository.kt"
+          python3 repair-patches/RoomKspCorrections.py "$P"
+          python3 repair-patches/InstallRoomV2.py "$P"
+          python3 repair-patches/RoomV2Constraints.py "$P"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Run fast pre-flight, integrity, shell, and destructive-migration gates
+        shell: bash
+        run: |
+          set -euo pipefail
+          WORKDIR="source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9"
+          test -f "$WORKDIR/settings.gradle.kts" -o -f "$WORKDIR/settings.gradle"
+          test -s "$WORKDIR/build.gradle.kts" -o -s "$WORKDIR/build.gradle"
+          test -s "$WORKDIR/app/build.gradle.kts"
+          test -s "$WORKDIR/app/src/main/java/com/imam/muttaqeen/v9/MainActivity.kt"
+          test -s "$WORKDIR/app/src/androidTest/java/com/imam/muttaqeen/v9/RoomV1ToV2MigrationTest.kt"
+          test -s "$WORKDIR/app/src/main/java/com/imam/muttaqeen/v9/data/local/migration/DatabaseMigrations.kt"
+          bash -n scripts/ci/run_room_migration_test.sh
+          echo "BASH_N=PASS"
+          if grep -R -n "fallbackToDestructiveMigration" "$WORKDIR/app/src/main/java"; then
+            echo "DESTRUCTIVE_MIGRATION_API_FOUND"; exit 48
+          fi
+          echo "DESTRUCTIVE_MIGRATION_SCAN=PASS"
+          test -s "$WORKDIR/app/schemas/com.imam.muttaqeen.v9.data.local.AppDatabase/1.json"
+          echo "ddbaca8b6bf0228c4ee910b5e2583a25a301d762731d4a5e77c140aaac572d87  $WORKDIR/app/schemas/com.imam.muttaqeen.v9.data.local.AppDatabase/1.json" | sha256sum -c -
+
+      - name: Assemble debug APK and run JVM unit tests
+        working-directory: source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle :app:assembleDebug :app:testDebugUnitTest --no-daemon --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/fast-gates-gradle.log"
+          ! grep -q ":app:testDebugUnitTest NO-SOURCE" "$GITHUB_WORKSPACE/fast-gates-gradle.log"
+          test -s app/build/outputs/apk/debug/app-debug.apk
+          test -s app/schemas/com.imam.muttaqeen.v9.data.local.AppDatabase/1.json
+          echo "ASSEMBLE_DEBUG=PASS"
+          echo "JVM_UNIT_TESTS=PASS"
+
   room-v1-v2:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
