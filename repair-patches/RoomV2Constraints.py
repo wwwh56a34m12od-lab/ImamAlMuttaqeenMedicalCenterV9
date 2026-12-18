@@ -44,7 +44,7 @@ department_file.write_text(text, encoding="utf-8")
 migration = base / "data/local/migration/DatabaseMigrations.kt"
 text = migration.read_text(encoding="utf-8")
 # Fix the literal backslash-n accidentally emitted by the migration generator.
-text = text.replace(r"\\n    }", "\n    }")
+text = text.replace(r"\n    }", "\n    }")
 department_anchor = 'database.execSQL("DROP TABLE _v9_department_merge")'
 department_index = 'database.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_departments_code` ON `departments` (`code`)")'
 if department_index not in text:
@@ -60,7 +60,7 @@ if not all(item in text for item in user_indices):
     if text.count(term_anchor) != 1:
         raise SystemExit("TERM_MERGE_ANCHOR_MISMATCH")
     text = text.replace(term_anchor, term_anchor + "\n        " + "\n        ".join(user_indices), 1)
-if r"\\n    }" in text:
+if r"\n    }" in text:
     raise SystemExit("MIGRATION_LITERAL_NEWLINE_REMAINS")
 migration.write_text(text, encoding="utf-8")
 
