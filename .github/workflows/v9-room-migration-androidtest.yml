@@ -168,7 +168,7 @@ jobs:
           printf '%s\n' "$DEVICE_LIST" | tee "$GITHUB_WORKSPACE/avd-devices.txt"
           DEVICE_ID=''
           for candidate in pixel_6 medium_phone pixel_5 pixel_4; do
-            if printf '%s\n' "$DEVICE_LIST" | grep -Fq "id: \"$candidate\""; then DEVICE_ID="$candidate"; break; fi
+            if printf '%s\n' "$DEVICE_LIST" | grep -Fq "\"$candidate\""; then DEVICE_ID="$candidate"; break; fi
           done
           if [ -z "$DEVICE_ID" ]; then echo 'No supported Pixel/medium phone profile found.' >&2; exit 1; fi
           echo "Selected AVD device profile: $DEVICE_ID"
