@@ -355,11 +355,21 @@ jobs:
           echo "PREFLIGHT_SETTINGS_AND_BUILD_FILES=PASS"
           echo "PREFLIGHT_ANDROID_SOURCE_AND_ROOM_TEST=PASS"
           echo "PREFLIGHT_MIGRATION_SOURCE=PASS"
-          if grep -nE 'NavType\\.LongType;[[:space:]]*nullable[[:space:]]*=[[:space:]]*true' "$WORKDIR/app/src/main/java/com/imam/muttaqeen/v9/core/navigation/NavHost.kt"; then
+          if grep -nE 'NavType[.]LongType;[[:space:]]*nullable[[:space:]]*=[[:space:]]*true' "$WORKDIR/app/src/main/java/com/imam/muttaqeen/v9/core/navigation/NavHost.kt"; then
             echo "PREFLIGHT_NULLABLE_LONG_NAV_ARGUMENT=FAIL"; exit 49
           fi
           echo "PREFLIGHT_NULLABLE_LONG_NAV_ARGUMENT=PASS"
-          find "$WORKDIR/app/src/main/java" -type f \\( -iname '*route*.kt' -o -iname '*navigation*.kt' \\) -print -exec sed -n '1,240p' {} \\; > "$GITHUB_WORKSPACE/routes-source-inspection.txt"
+          python3 - <<'PYROUTES'
+          import pathlib
+          root = pathlib.Path("source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/src/main/java")
+          files = sorted(p for p in root.rglob("*.kt") if "route" in p.name.lower() or "navigation" in p.name.lower())
+          out = pathlib.Path("routes-source-inspection.txt")
+          chunks = []
+          for path in files:
+              chunks.append(f"===== {path} =====\\n" + path.read_text(encoding="utf-8"))
+          out.write_text("\\n".join(chunks), encoding="utf-8")
+          print("ROUTES_SOURCE_FILES=" + str(len(files)))
+          PYROUTES
           echo "ROUTES_SOURCE_INSPECTION_CAPTURED=PASS"
           echo "PREFLIGHT_DESTRUCTIVE_MIGRATION_SCAN=PASS"
 
