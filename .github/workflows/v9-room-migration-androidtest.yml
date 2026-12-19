@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - fix/v9-room-migration-instrumented-2026-12-18
+      - fix/v9-admin-login-preserve-db-2026-12-19
     tags:
       - 'migration-check-*'
     paths:
@@ -14,6 +15,8 @@ on:
       - "repair-patches/RoomKspCorrections.py"
       - "repair-patches/RoomV2Constraints.py"
       - "repair-patches/UserEntities.kt"
+      - "repair-patches/AppContainer.kt"
+      - "repair-patches/UserDao.kt"
       - "v9-source/app/build.gradle.kts"
       - "v9-source/app/src/**"
       - "scripts/ci/run_room_migration_test.sh"
@@ -37,7 +40,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: fix/v9-room-migration-instrumented-2026-12-18
+          ref: ${{ github.ref }}
           persist-credentials: false
 
       - name: Verify and extract pinned V9 source archive
@@ -123,6 +126,8 @@ jobs:
           install -D repair-patches/MedicalDictionaryDao.kt "$P/app/src/main/java/com/imam/muttaqeen/v9/data/local/dao/MedicalDictionaryDao.kt"
           install -D repair-patches/DepartmentDao.kt "$P/app/src/main/java/com/imam/muttaqeen/v9/data/local/dao/DepartmentDao.kt"
           install -D repair-patches/DepartmentRepository.kt "$P/app/src/main/java/com/imam/muttaqeen/v9/data/repository/DepartmentRepository.kt"
+          install -D repair-patches/AppContainer.kt "$P/app/src/main/java/com/imam/muttaqeen/v9/data/local/AppContainer.kt"
+          install -D repair-patches/UserDao.kt "$P/app/src/main/java/com/imam/muttaqeen/v9/data/local/dao/UserDao.kt"
           python3 repair-patches/RoomKspCorrections.py "$P"
           python3 repair-patches/InstallRoomV2.py "$P"
           python3 repair-patches/RoomV2Constraints.py "$P"
@@ -227,7 +232,7 @@ jobs:
           retention-days: 14
 
   room-v1-v2:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/fix/v9-room-migration-instrumented-2026-12-18' || startsWith(github.ref, 'refs/tags/migration-check-')))
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/fix/v9-room-migration-instrumented-2026-12-18' || github.ref == 'refs/heads/fix/v9-admin-login-preserve-db-2026-12-19' || startsWith(github.ref, 'refs/tags/migration-check-')))
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -317,6 +322,8 @@ jobs:
           install -D repair-patches/MedicalDictionaryDao.kt "$P/app/src/main/java/com/imam/muttaqeen/v9/data/local/dao/MedicalDictionaryDao.kt"
           install -D repair-patches/DepartmentDao.kt "$P/app/src/main/java/com/imam/muttaqeen/v9/data/local/dao/DepartmentDao.kt"
           install -D repair-patches/DepartmentRepository.kt "$P/app/src/main/java/com/imam/muttaqeen/v9/data/repository/DepartmentRepository.kt"
+          install -D repair-patches/AppContainer.kt "$P/app/src/main/java/com/imam/muttaqeen/v9/data/local/AppContainer.kt"
+          install -D repair-patches/UserDao.kt "$P/app/src/main/java/com/imam/muttaqeen/v9/data/local/dao/UserDao.kt"
           python3 repair-patches/RoomKspCorrections.py "$P"
           python3 repair-patches/InstallRoomV2.py "$P"
           python3 repair-patches/RoomV2Constraints.py "$P"

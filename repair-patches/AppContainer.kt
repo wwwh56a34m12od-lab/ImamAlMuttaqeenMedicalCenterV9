@@ -8,8 +8,9 @@ import com.imam.muttaqeen.v9.data.repository.RepositoryFactory
 import java.util.UUID
 
 class AppContainer(context: Context) {
-    val database: AppDatabase = Room.databaseBuilder(
-        context.applicationContext, AppDatabase::class.java, AppDatabase.DATABASE_NAME
+    private val appContext = context.applicationContext
+    private val database: AppDatabase = Room.databaseBuilder(
+        appContext, AppDatabase::class.java, AppDatabase.DATABASE_NAME
     ).build()
 
     val repositories: RepositoryFactory = RepositoryFactory(database)
@@ -57,9 +58,25 @@ class AppContainer(context: Context) {
             val userId = userDao.insertUser(adminUser)
             userDao.insertUserRole(UserRoleEntity(userId, adminRoleId))
         } else {
-            // Preserve the existing credentials and account status; just ensure the
-            // administrator role association exists for permission checks.
+            // Keep the existing administrator identity and all clinical data. A one-time
+            // upgrade reset repairs the advertised bootstrap credential without resetting
+            // the password on every launch or overwriting a later user-selected password.
             userDao.insertUserRole(UserRoleEntity(admin.id, adminRoleId))
+        }
+
+        val authBootstrap = appContext.getSharedPreferences("v9_auth_bootstrap", Context.MODE_PRIVATE)
+        if (!authBootstrap.getBoolean("admin_password_reset_v1_complete", false)) {
+            val currentAdmin = userDao.getUserByUsername("admin")
+                ?: error("Administrator account was not created")
+            userDao.resetUserPassword(
+                userId = currentAdmin.id,
+                passwordHash = PasswordHasher.hash("Admin@123"),
+                mustChangePassword = true,
+                updatedAt = System.currentTimeMillis(),
+            )
+            check(authBootstrap.edit().putBoolean("admin_password_reset_v1_complete", true).commit()) {
+                "Could not persist administrator credential migration marker"
+            }
         }
         seedStarterMedicalDictionary()
         // Seed lab catalog during startup; the operation is idempotent by test code.
