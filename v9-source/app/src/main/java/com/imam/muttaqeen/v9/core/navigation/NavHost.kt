@@ -27,8 +27,9 @@ fun AppNavHost() {
   composable(Routes.LOGIN) { LoginScreen(loginVm) { navController.navigate(Routes.DASHBOARD) { popUpTo(Routes.LOGIN) { inclusive = true } } } }
   composable(Routes.DASHBOARD) { DashboardScreen(dashboardVm, { navController.navigate(it) }, { navController.navigate(Routes.LOGIN) { popUpTo(0) } }) }
   composable(Routes.PATIENTS) { PatientListScreen(patientVm, { navController.popBackStack() }, { navController.navigate(Routes.patientForm()) }, { navController.navigate(Routes.patientDetail(it)) }) }
-  composable(Routes.PATIENT_FORM, arguments = listOf(navArgument("patientId") { type = NavType.LongType; nullable = true; defaultValue = null })) { e ->
-   PatientFormScreen(patientVm, e.arguments?.getLong("patientId"), { navController.popBackStack() }, { navController.popBackStack() })
+  composable(Routes.PATIENT_FORM, arguments = listOf(navArgument("patientId") { type = NavType.LongType; defaultValue = -1L })) { e ->
+   val patientId = e.arguments?.getLong("patientId")?.takeIf { it > 0L }
+   PatientFormScreen(patientVm, patientId, { navController.popBackStack() }, { navController.popBackStack() })
   }
   composable(Routes.PATIENT_DETAIL, arguments = listOf(navArgument("patientId") { type = NavType.LongType })) { e ->
    val id = e.arguments?.getLong("patientId") ?: return@composable
@@ -38,7 +39,7 @@ fun AppNavHost() {
    val id = e.arguments?.getLong("patientId") ?: return@composable
    VisitListScreen(id, { navController.popBackStack() }, { navController.navigate(Routes.visitForm(id)) }, { navController.navigate(Routes.visitForm(id, it)) })
   }
-  composable(Routes.VISIT_FORM, arguments = listOf(navArgument("patientId") { type = NavType.LongType }, navArgument("visitId") { type = NavType.LongType; nullable = true; defaultValue = null })) { e ->
+  composable(Routes.VISIT_FORM, arguments = listOf(navArgument("patientId") { type = NavType.LongType }, navArgument("visitId") { type = NavType.LongType; defaultValue = -1L })) { e ->
    val id = e.arguments?.getLong("patientId") ?: return@composable
    VisitFormScreen(visitVm, id, { navController.popBackStack() }, { navController.popBackStack() })
   }
