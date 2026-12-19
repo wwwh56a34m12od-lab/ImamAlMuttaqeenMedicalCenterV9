@@ -75,8 +75,41 @@ echo "ROOM_TEST_CLASS=com.imam.muttaqeen.v9.RoomV1ToV2MigrationTest"
   -Pandroid.testInstrumentationRunnerArguments.class=com.imam.muttaqeen.v9.RoomV1ToV2MigrationTest \
   --no-daemon --stacktrace 2>&1 | tee "$DIAG_DIR/android-migration-test.log"
 
-# Capture instrumentation Log.i evidence before evaluating it (also retained by the EXIT trap).
-adb logcat -d -v threadtime -s V9_MIGRATION_EVIDENCE:I V9_MIGRATION_EVIDENCE:E > "$DIAG_DIR/room-migration-evidence-logcat.txt"
+# Capture the actual per-test Logcat emitted by Android Gradle Plugin/UTP.
+# The previous adb logcat -s filter returned an empty file despite valid test logs.
+EVIDENCE_FILE="$DIAG_DIR/room-migration-evidence-logcat.txt"
+EVIDENCE_SOURCES="$DIAG_DIR/room-migration-evidence-sources.txt"
+: > "$EVIDENCE_FILE"
+: > "$EVIDENCE_SOURCES"
+TEST_LOGCAT_ROOT="app/build/outputs/androidTest-results/connected"
+if [ -d "$TEST_LOGCAT_ROOT" ]; then
+  while IFS= read -r -d "" TEST_LOGCAT; do
+    if grep -Eq "V2_DATABASE_OPENED=PASS|PRAGMA_FOREIGN_KEY_CHECK|ROW_COUNT_(BEFORE|AFTER)" "$TEST_LOGCAT"; then
+      cat "$TEST_LOGCAT" >> "$EVIDENCE_FILE"
+      printf "ANDROID_TEST_LOGCAT=%s\\n" "$TEST_LOGCAT" >> "$EVIDENCE_SOURCES"
+    fi
+  done < <(find "$TEST_LOGCAT_ROOT" -type f \\( -name "logcat-*.txt" -o -name "*logcat*.txt" \\) -print0 | sort -z)
+fi
+if ! grep -q "V2_DATABASE_OPENED=PASS" "$EVIDENCE_FILE"; then
+  echo "EVIDENCE_FALLBACK=full-adb-logcat" | tee -a "$EVIDENCE_SOURCES"
+  adb logcat -d -v threadtime > "$DIAG_DIR/android-migration-logcat-fallback.txt" 2>&1
+  grep -E "V9_MIGRATION_EVIDENCE|TestRunner" "$DIAG_DIR/android-migration-logcat-fallback.txt" >> "$EVIDENCE_FILE" || true
+fi
+if ! grep -q "V2_DATABASE_OPENED=PASS" "$EVIDENCE_FILE"; then
+  echo "EVIDENCE_FALLBACK=instrumentation-output-and-xml-diagnostics-only" | tee -a "$EVIDENCE_SOURCES"
+  find "$TEST_LOGCAT_ROOT" -type f \\( -name "test-results.log" -o -name "TEST-*.xml" \\) -print | sort > "$DIAG_DIR/android-test-fallback-files.txt"
+  while IFS= read -r FALLBACK_FILE; do
+    [ -s "$FALLBACK_FILE" ] || continue
+    printf "\\n--- FALLBACK_SOURCE=%s ---\\n" "$FALLBACK_FILE" >> "$DIAG_DIR/android-test-fallback-content.txt"
+    cat "$FALLBACK_FILE" >> "$DIAG_DIR/android-test-fallback-content.txt"
+  done < "$DIAG_DIR/android-test-fallback-files.txt"
+  echo "MIGRATION_LOGCAT_EVIDENCE_MISSING: no actual V2_DATABASE_OPENED marker in test Logcat or full emulator Logcat."
+  exit 62
+fi
+test -s "$EVIDENCE_FILE"
+echo "ROOM_MIGRATION_EVIDENCE_BYTES=$(wc -c < "$EVIDENCE_FILE" | tr -d " ")"
+echo "ROOM_MIGRATION_EVIDENCE_SOURCE_COUNT=$(wc -l < "$EVIDENCE_SOURCES" | tr -d " ")"
+
 grep -Fq "V2_DATABASE_OPENED=PASS" "$DIAG_DIR/room-migration-evidence-logcat.txt"
 grep -Fq "PRAGMA_FOREIGN_KEY_CHECK violations=0" "$DIAG_DIR/room-migration-evidence-logcat.txt"
 grep -Fq "ROW_COUNT_BEFORE table=patients count=1" "$DIAG_DIR/room-migration-evidence-logcat.txt"
