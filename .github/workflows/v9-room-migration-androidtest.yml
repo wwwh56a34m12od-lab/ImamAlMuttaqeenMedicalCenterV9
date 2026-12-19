@@ -229,7 +229,7 @@ jobs:
           retention-days: 14
 
   room-v1-v2:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/fix/v9-room-migration-instrumented-2026-12-18' || startsWith(github.ref, 'refs/tags/migration-check-')))
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/fix/v9-room-migration-instrumented-2026-12-18' || github.ref == 'refs/heads/fix/v9-admin-login-preserve-db-2026-12-19' || startsWith(github.ref, 'refs/tags/migration-check-')))
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
