@@ -86,9 +86,9 @@ if [ -d "$TEST_LOGCAT_ROOT" ]; then
   while IFS= read -r -d "" TEST_LOGCAT; do
     if grep -Eq "V2_DATABASE_OPENED=PASS|PRAGMA_FOREIGN_KEY_CHECK|ROW_COUNT_(BEFORE|AFTER)" "$TEST_LOGCAT"; then
       cat "$TEST_LOGCAT" >> "$EVIDENCE_FILE"
-      printf "ANDROID_TEST_LOGCAT=%s\\n" "$TEST_LOGCAT" >> "$EVIDENCE_SOURCES"
+      printf "ANDROID_TEST_LOGCAT=%s\n" "$TEST_LOGCAT" >> "$EVIDENCE_SOURCES"
     fi
-  done < <(find "$TEST_LOGCAT_ROOT" -type f \\( -name "logcat-*.txt" -o -name "*logcat*.txt" \\) -print0 | sort -z)
+  done < <(find "$TEST_LOGCAT_ROOT" -type f \( -name "logcat-*.txt" -o -name "*logcat*.txt" \) -print0 | sort -z)
 fi
 if ! grep -q "V2_DATABASE_OPENED=PASS" "$EVIDENCE_FILE"; then
   echo "EVIDENCE_FALLBACK=full-adb-logcat" | tee -a "$EVIDENCE_SOURCES"
@@ -97,10 +97,10 @@ if ! grep -q "V2_DATABASE_OPENED=PASS" "$EVIDENCE_FILE"; then
 fi
 if ! grep -q "V2_DATABASE_OPENED=PASS" "$EVIDENCE_FILE"; then
   echo "EVIDENCE_FALLBACK=instrumentation-output-and-xml-diagnostics-only" | tee -a "$EVIDENCE_SOURCES"
-  find "$TEST_LOGCAT_ROOT" -type f \\( -name "test-results.log" -o -name "TEST-*.xml" \\) -print | sort > "$DIAG_DIR/android-test-fallback-files.txt"
+  find "$TEST_LOGCAT_ROOT" -type f \( -name "test-results.log" -o -name "TEST-*.xml" \) -print | sort > "$DIAG_DIR/android-test-fallback-files.txt"
   while IFS= read -r FALLBACK_FILE; do
     [ -s "$FALLBACK_FILE" ] || continue
-    printf "\\n--- FALLBACK_SOURCE=%s ---\\n" "$FALLBACK_FILE" >> "$DIAG_DIR/android-test-fallback-content.txt"
+    printf "\n--- FALLBACK_SOURCE=%s ---\n" "$FALLBACK_FILE" >> "$DIAG_DIR/android-test-fallback-content.txt"
     cat "$FALLBACK_FILE" >> "$DIAG_DIR/android-test-fallback-content.txt"
   done < "$DIAG_DIR/android-test-fallback-files.txt"
   echo "MIGRATION_LOGCAT_EVIDENCE_MISSING: no actual V2_DATABASE_OPENED marker in test Logcat or full emulator Logcat."
