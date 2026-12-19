@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - fix/v9-room-migration-instrumented-2026-12-18
+      - fix/v9-admin-login-preserve-db-2026-12-19
     tags:
       - 'migration-check-*'
     paths:
@@ -14,6 +15,8 @@ on:
       - "repair-patches/RoomKspCorrections.py"
       - "repair-patches/RoomV2Constraints.py"
       - "repair-patches/UserEntities.kt"
+      - "repair-patches/AppContainer.kt"
+      - "repair-patches/UserDao.kt"
       - "v9-source/app/build.gradle.kts"
       - "v9-source/app/src/**"
       - "scripts/ci/run_room_migration_test.sh"
@@ -37,7 +40,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: fix/v9-room-migration-instrumented-2026-12-18
+          ref: ${{ github.ref }}
           persist-credentials: false
 
       - name: Verify and extract pinned V9 source archive
