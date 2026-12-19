@@ -407,6 +407,7 @@ jobs:
         with:
           name: v9-room-v1-v2-android-migration-evidence
           path: |
+            routes-source-inspection.txt
             gradle-validation.log
             source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/schemas/
             source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/build/reports/
