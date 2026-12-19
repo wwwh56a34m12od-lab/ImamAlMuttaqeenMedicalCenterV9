@@ -6,9 +6,34 @@ APK="$WORKDIR/app/build/outputs/apk/debug/app-debug.apk"
 PACKAGE="com.imam.muttaqeen.v9"
 
 test -s "$APK"
-adb wait-for-device
-SDK="$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
+ADB_SERIAL="${ANDROID_SERIAL:-emulator-5554}"
+adb start-server
+: > android12-adb-devices.txt
+BOOT_DEADLINE=$((SECONDS + 180))
+while (( SECONDS < BOOT_DEADLINE )); do
+  adb devices -l > android12-adb-devices.txt
+  STATE="$(adb -s "$ADB_SERIAL" get-state 2>/dev/null || true)"
+  if [ "$STATE" = "device" ]; then
+    BOOTED="$(adb -s "$ADB_SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+    if [ "$BOOTED" = "1" ]; then break; fi
+  fi
+  sleep 2
+done
+adb devices -l > android12-adb-devices.txt
+STATE="$(adb -s "$ADB_SERIAL" get-state 2>/dev/null || true)"
+BOOTED="$(adb -s "$ADB_SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+if [ "$STATE" != "device" ] || [ "$BOOTED" != "1" ]; then
+  echo "ANDROID12_ADB_WAIT=FAIL"
+  echo "ANDROID12_ADB_SERIAL=$ADB_SERIAL"
+  echo "ANDROID12_ADB_STATE=$STATE"
+  echo "ANDROID12_BOOT_COMPLETED=$BOOTED"
+  cat android12-adb-devices.txt
+  exit 60
+fi
+SDK="$(adb -s "$ADB_SERIAL" shell getprop ro.build.version.sdk | tr -d '\r')"
 test "$SDK" = "31" || { echo "ANDROID_API_EXPECTED_31_GOT=$SDK"; exit 61; }
+
+adb() { command adb -s "$ADB_SERIAL" "$@"; }
 
 adb install -r "$APK"
 adb logcat -c
