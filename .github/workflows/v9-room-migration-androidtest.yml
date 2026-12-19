@@ -17,6 +17,7 @@ on:
       - "v9-source/app/build.gradle.kts"
       - "v9-source/app/src/**"
       - "scripts/ci/run_room_migration_test.sh"
+      - "scripts/ci/run_android12_startup_test.sh"
   workflow_dispatch:
 
 permissions:
@@ -168,6 +169,32 @@ jobs:
           test -s app/schemas/com.imam.muttaqeen.v9.data.local.AppDatabase/1.json
           echo "ASSEMBLE_DEBUG=PASS"
           echo "JVM_UNIT_TESTS=PASS"
+
+      - name: Verify cold app startup on Android 12 (API 31)
+        timeout-minutes: 25
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 31
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-boot-timeout: 900
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: bash scripts/ci/run_android12_startup_test.sh
+
+      - name: Upload Android 12 startup and route diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v9-android12-startup-evidence
+          path: |
+            android12-startup-activities.txt
+            android12-startup-logcat.txt
+            routes-source-inspection.txt
+            source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: warn
+          retention-days: 14
 
   room-v1-v2:
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/fix/v9-room-migration-instrumented-2026-12-18' || startsWith(github.ref, 'refs/tags/migration-check-')))
@@ -328,6 +355,12 @@ jobs:
           echo "PREFLIGHT_SETTINGS_AND_BUILD_FILES=PASS"
           echo "PREFLIGHT_ANDROID_SOURCE_AND_ROOM_TEST=PASS"
           echo "PREFLIGHT_MIGRATION_SOURCE=PASS"
+          if grep -nE 'NavType\\.LongType;[[:space:]]*nullable[[:space:]]*=[[:space:]]*true' "$WORKDIR/app/src/main/java/com/imam/muttaqeen/v9/core/navigation/NavHost.kt"; then
+            echo "PREFLIGHT_NULLABLE_LONG_NAV_ARGUMENT=FAIL"; exit 49
+          fi
+          echo "PREFLIGHT_NULLABLE_LONG_NAV_ARGUMENT=PASS"
+          find "$WORKDIR/app/src/main/java" -type f \\( -iname '*route*.kt' -o -iname '*navigation*.kt' \\) -print -exec sed -n '1,240p' {} \\; > "$GITHUB_WORKSPACE/routes-source-inspection.txt"
+          echo "ROUTES_SOURCE_INSPECTION_CAPTURED=PASS"
           echo "PREFLIGHT_DESTRUCTIVE_MIGRATION_SCAN=PASS"
 
       - name: Verify KVM acceleration availability
