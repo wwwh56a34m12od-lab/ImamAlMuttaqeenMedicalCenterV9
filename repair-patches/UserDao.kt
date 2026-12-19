@@ -34,6 +34,8 @@ interface UserDao {
     suspend fun insertAuditLog(log: AuditLogEntity): Long
     @Query("SELECT * FROM users WHERE username = :username LIMIT 1")
     suspend fun getUserByUsername(username: String): UserEntity?
+    @Query("UPDATE users SET passwordHash = :passwordHash, mustChangePassword = :mustChangePassword, updatedAt = :updatedAt WHERE id = :userId")
+    suspend fun resetUserPassword(userId: Long, passwordHash: String, mustChangePassword: Boolean, updatedAt: Long): Int
     @Query("SELECT * FROM users WHERE id = :id")
     suspend fun getUserById(id: Long): UserEntity?
     @Query("SELECT * FROM users ORDER BY isActive DESC, fullName")
