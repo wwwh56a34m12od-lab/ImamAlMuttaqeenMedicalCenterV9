@@ -170,6 +170,18 @@ jobs:
           echo "ASSEMBLE_DEBUG=PASS"
           echo "JVM_UNIT_TESTS=PASS"
 
+      - name: Verify KVM acceleration before Android 12 emulator startup
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y cpu-checker
+          test -e /dev/kvm || { echo "KVM_DEVICE_MISSING"; exit 50; }
+          sudo chmod 666 /dev/kvm
+          kvm-ok
+          test -r /dev/kvm -a -w /dev/kvm
+          echo "ANDROID12_KVM_ACCELERATION=AVAILABLE"
+
       - name: Verify cold app startup on Android 12 (API 31)
         timeout-minutes: 25
         uses: reactivecircus/android-emulator-runner@v2
@@ -183,6 +195,22 @@ jobs:
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: bash scripts/ci/run_android12_startup_test.sh
 
+      - name: Capture Android 12 emulator and ADB diagnostics
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          {
+            echo "=== ADB DEVICES ==="
+            adb devices -l
+            echo "=== KVM DEVICE ==="
+            ls -l /dev/kvm
+            echo "=== EMULATOR PROCESSES ==="
+            ps -ef | grep -E '[e]mulator|[q]emu' 
+            echo "=== ADB SERVER ==="
+            adb server-status
+          } > android12-emulator-diagnostics.txt 2>&1
+
       - name: Upload Android 12 startup and route diagnostics
         if: always()
         uses: actions/upload-artifact@v4
@@ -191,6 +219,8 @@ jobs:
           path: |
             android12-startup-activities.txt
             android12-startup-logcat.txt
+            android12-adb-devices.txt
+            android12-emulator-diagnostics.txt
             routes-source-inspection.txt
             source/ImamAlMuttaqeenMedicalCenterV9_FINAL/ImamAlMuttaqeenMedicalCenterV9/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: warn
